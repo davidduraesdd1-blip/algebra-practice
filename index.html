@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Algebra Practice</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Lesson index: units as sections, lessons as cards. Dark by default. */
+:root{
+  --bg:#000000; --card:#243A66; --ink:#F5E9D7; --muted:#C9BFAE; --line:#3E5787;
+  --crimson:#F2A0AB; --gold:#E5A934; --good:#86DDA6; --bad:#FF9E94; --soft:#2D4677; --on-accent:#1B2D52;
+  --band:#7A1F2D; --on-band:#F5E9D7; --band-eye:#E5A934; --btn:#E5A934; --on-btn:#1B2D52;
+  color-scheme:dark;
+  --display:"Oswald",system-ui,sans-serif;--body:"Source Sans 3",system-ui,sans-serif}
+:root[data-theme="light"]{
+  --bg:#F5E9D7; --card:#FCFAF5; --ink:#1B1B1B; --muted:#5E564B; --line:#C9BFAE;
+  --crimson:#7A1F2D; --gold:#8A6512; --good:#1E7A46; --bad:#B3261E; --soft:#FAE9C9; --on-accent:#fff;
+  --band:#7A1F2D; --on-band:#F5E9D7; --band-eye:#E5A934; --btn:#7A1F2D; --on-btn:#F5E9D7;
+  color-scheme:light;}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body);padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1650px;margin:0 auto}
+@media (min-width:700px){html{zoom:.85}}@media (min-width:1500px){html{zoom:1.02}}
+@media (min-width:1900px){html{zoom:1.19}}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;background:var(--band);color:var(--on-band);border-radius:14px;padding:18px 20px}
+.top .eyebrow{color:var(--band-eye)}
+.top p{color:var(--on-band);opacity:.9}
+.top .theme{color:var(--on-band);border-color:rgba(245,233,215,.5)}
+.eyebrow{font:700 12px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--crimson)}
+h1{font:700 34px/1.1 var(--display);margin:6px 0 6px}
+p{margin:0;color:var(--muted)}
+.theme{background:transparent;border:1.5px solid var(--line);color:var(--muted);font:600 13px var(--body);padding:6px 10px;border-radius:8px;cursor:pointer;flex:none}
+h2{font:700 24px/1.2 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--gold);margin:28px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.lesson{display:flex;flex-direction:column;gap:2px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}
+.lesson:hover{border-color:var(--crimson)}
+.lesson:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.lesson b{font:700 14px var(--display);color:var(--crimson)}
+.lesson span{font-weight:600;line-height:1.3}
+.lesson em{font-style:normal;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><div class="eyebrow">Intermediate College Algebra · Practice</div>
+    <h1>Pick a lesson</h1>
+    <p>65 lessons. Each has Core and Challenge ★ problems with hints and worked solutions. Practice only, nothing is graded.</p></div>
+    <button class="theme" id="theme" type="button">Light mode</button>
+  </div>
+  <section><h2>Bootcamp</h2><div class="grid"><a class="lesson" href="LB.1.html"><b>LB.1</b><span>Real Numbers &amp; Order of Operations</span><em>12 problems</em></a><a class="lesson" href="LB.2.html"><b>LB.2</b><span>Like Terms and Distribution</span><em>12 problems</em></a><a class="lesson" href="LB.3.html"><b>LB.3</b><span>Solving Linear Equations Part 1</span><em>12 problems</em></a><a class="lesson" href="LB.4.html"><b>LB.4</b><span>Solving Linear Equations Part 2</span><em>12 problems</em></a></div></section><section><h2>Unit 1 · Inequalities and Absolute Value</h2><div class="grid"><a class="lesson" href="L1.1.html"><b>L1.1</b><span>Linear Inequalities and the Flip Rule</span><em>12 problems</em></a><a class="lesson" href="L1.2.html"><b>L1.2</b><span>Compound Inequalities and Interval Notation</span><em>12 problems</em></a><a class="lesson" href="L1.3.html"><b>L1.3</b><span>Absolute Value Equations</span><em>12 problems</em></a><a class="lesson" href="L1.4.html"><b>L1.4</b><span>Absolute Value Inequalities and Sign Analysis</span><em>12 problems</em></a></div></section><section><h2>Unit 2 · Linear Functions and Graphing</h2><div class="grid"><a class="lesson" href="L2.1.html"><b>L2.1</b><span>Functions, Notation, Domain &amp; Range</span><em>12 problems</em></a><a class="lesson" href="L2.2.html"><b>L2.2</b><span>Slope as Rate of Change</span><em>12 problems</em></a><a class="lesson" href="L2.3.html"><b>L2.3</b><span>Forms of Linear Equations</span><em>12 problems</em></a><a class="lesson" href="L2.4.html"><b>L2.4</b><span>Graphing Lines &amp; Linear Inequalities</span><em>12 problems</em></a><a class="lesson" href="L2.5.html"><b>L2.5</b><span>Parallel/Perpendicular + Transformations Intro</span><em>12 problems</em></a></div></section><section><h2>Unit 3 · Systems of Equations</h2><div class="grid"><a class="lesson" href="L3.1.html"><b>L3.1</b><span>Solving Systems: Graphing, Substitution &amp; Elimination</span><em>12 problems</em></a><a class="lesson" href="L3.2.html"><b>L3.2</b><span>Real-World Applications of Systems</span><em>12 problems</em></a><a class="lesson" href="L3.3.html"><b>L3.3</b><span>Systems of Linear Inequalities</span><em>12 problems</em></a></div></section><section><h2>Unit 4 · Polynomials and Exponents</h2><div class="grid"><a class="lesson" href="L4.1.html"><b>L4.1</b><span>Laws of Exponents</span><em>12 problems</em></a><a class="lesson" href="L4.2.html"><b>L4.2</b><span>Scientific Notation</span><em>12 problems</em></a><a class="lesson" href="L4.3.html"><b>L4.3</b><span>Polynomials: Vocab, Add, Subtract &amp; Multiply</span><em>12 problems</em></a><a class="lesson" href="L4.4.html"><b>L4.4</b><span>Dividing Polynomials: Long Division &amp; Box Method</span><em>12 problems</em></a></div></section><section><h2>Unit 5 · Factoring and Polynomial Graphs</h2><div class="grid"><a class="lesson" href="L5.1.html"><b>L5.1</b><span>GCF + Factoring by Grouping</span><em>12 problems</em></a><a class="lesson" href="L5.2.html"><b>L5.2</b><span>Factoring x² + bx + c</span><em>12 problems</em></a><a class="lesson" href="L5.3.html"><b>L5.3</b><span>Factoring ax² + bx + c</span><em>12 problems</em></a><a class="lesson" href="L5.4.html"><b>L5.4</b><span>Special Patterns</span><em>12 problems</em></a><a class="lesson" href="L5.5.html"><b>L5.5</b><span>Factor Completely + Zero Product Property</span><em>12 problems</em></a><a class="lesson" href="L5.6.html"><b>L5.6</b><span>End Behavior + Multiplicities</span><em>12 problems</em></a></div></section><section><h2>Unit 6 · Rational Expressions, Equations, Functions</h2><div class="grid"><a class="lesson" href="L6.1.html"><b>L6.1</b><span>Simplifying Rational Expressions</span><em>12 problems</em></a><a class="lesson" href="L6.2.html"><b>L6.2</b><span>Multiply &amp; Divide Rationals</span><em>12 problems</em></a><a class="lesson" href="L6.3.html"><b>L6.3</b><span>Add &amp; Subtract Rationals (LCD)</span><em>12 problems</em></a><a class="lesson" href="L6.4.html"><b>L6.4</b><span>Solving Rational Equations</span><em>12 problems</em></a><a class="lesson" href="L6.5.html"><b>L6.5</b><span>Rational Functions + Slant Asymptotes</span><em>12 problems</em></a></div></section><section><h2>Unit 7 · Radicals and Rational Exponents</h2><div class="grid"><a class="lesson" href="L7.1.html"><b>L7.1</b><span>Simplifying Radical Expressions</span><em>12 problems</em></a><a class="lesson" href="L7.2.html"><b>L7.2</b><span>Operations with Radicals</span><em>12 problems</em></a><a class="lesson" href="L7.3.html"><b>L7.3</b><span>Rational Exponents</span><em>12 problems</em></a><a class="lesson" href="L7.4.html"><b>L7.4</b><span>Solving Radical Equations</span><em>12 problems</em></a><a class="lesson" href="L7.5.html"><b>L7.5</b><span>Function Composition and Inverse Intro</span><em>12 problems</em></a></div></section><section><h2>Unit 8 · Quadratic Equations and Functions</h2><div class="grid"><a class="lesson" href="L8.1.html"><b>L8.1</b><span>Quadratic Functions: Vertex &amp; Axis of Symmetry</span><em>12 problems</em></a><a class="lesson" href="L8.2.html"><b>L8.2</b><span>Solving by Factoring + Square Root Property</span><em>12 problems</em></a><a class="lesson" href="L8.3.html"><b>L8.3</b><span>Completing the Square: Setup</span><em>12 problems</em></a><a class="lesson" href="L8.4.html"><b>L8.4</b><span>Completing the Square: Solve</span><em>12 problems</em></a><a class="lesson" href="L8.5.html"><b>L8.5</b><span>Completing the Square: Vertex Form</span><em>12 problems</em></a><a class="lesson" href="L8.6.html"><b>L8.6</b><span>Quadratic Formula + Discriminant</span><em>12 problems</em></a><a class="lesson" href="L8.7.html"><b>L8.7</b><span>Applications: Projectile, Max/Min, Optimization</span><em>12 problems</em></a><a class="lesson" href="L8.8.html"><b>L8.8</b><span>Quadratic Inequalities</span><em>12 problems</em></a></div></section><section><h2>Unit 9 · Complex Numbers</h2><div class="grid"><a class="lesson" href="L9.1.html"><b>L9.1</b><span>Imaginary Unit + Powers of i</span><em>12 problems</em></a><a class="lesson" href="L9.2.html"><b>L9.2</b><span>Complex Numbers: Standard Form + Add/Subtract</span><em>12 problems</em></a><a class="lesson" href="L9.3.html"><b>L9.3</b><span>Multiplying &amp; Dividing Complex Numbers</span><em>12 problems</em></a><a class="lesson" href="L9.4.html"><b>L9.4</b><span>Complex Solutions to Quadratics</span><em>12 problems</em></a></div></section><section><h2>Unit 10 · Exponential Functions</h2><div class="grid"><a class="lesson" href="L10.1.html"><b>L10.1</b><span>Intro to Exponential Functions</span><em>12 problems</em></a><a class="lesson" href="L10.2.html"><b>L10.2</b><span>Exponential Growth &amp; Decay Models</span><em>12 problems</em></a><a class="lesson" href="L10.3.html"><b>L10.3</b><span>Number e + Natural Exponential</span><em>12 problems</em></a><a class="lesson" href="L10.4.html"><b>L10.4</b><span>Compound Interest &amp; Financial Applications</span><em>12 problems</em></a><a class="lesson" href="L10.5.html"><b>L10.5</b><span>Transformations of Exponentials</span><em>12 problems</em></a><a class="lesson" href="L10.6.html"><b>L10.6</b><span>Solving Exponential Equations (Same-Base)</span><em>12 problems</em></a></div></section><section><h2>Unit 11 · Logarithms</h2><div class="grid"><a class="lesson" href="L11.1.html"><b>L11.1</b><span>Definition of Logarithm and Conversion</span><em>12 problems</em></a><a class="lesson" href="L11.2.html"><b>L11.2</b><span>Evaluating Logs and Graphs</span><em>12 problems</em></a><a class="lesson" href="L11.3.html"><b>L11.3</b><span>Three Properties of Logs</span><em>12 problems</em></a><a class="lesson" href="L11.4.html"><b>L11.4</b><span>Expand and Condense Log Expressions</span><em>12 problems</em></a><a class="lesson" href="L11.5.html"><b>L11.5</b><span>Solving Logarithmic Equations</span><em>12 problems</em></a><a class="lesson" href="L11.6.html"><b>L11.6</b><span>Solving Exponential Equations Using Logs</span><em>12 problems</em></a><a class="lesson" href="L11.7.html"><b>L11.7</b><span>Change of Base and Applications</span><em>12 problems</em></a></div></section><section><h2>Unit 12 · Right Triangle Trigonometry</h2><div class="grid"><a class="lesson" href="L12.1.html"><b>L12.1</b><span>Right Triangle Basics and SOHCAHTOA</span><em>12 problems</em></a><a class="lesson" href="L12.2.html"><b>L12.2</b><span>Finding Missing Sides Using Trig Ratios</span><em>12 problems</em></a><a class="lesson" href="L12.3.html"><b>L12.3</b><span>Finding Missing Angles (Inverse Trig)</span><em>12 problems</em></a><a class="lesson" href="L12.4.html"><b>L12.4</b><span>Real-World Applications</span><em>12 problems</em></a></div></section>
+</div>
+<script>
+const st={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const b=document.getElementById("theme");
+function ap(t){if(t==="light")document.documentElement.dataset.theme="light";else delete document.documentElement.dataset.theme;b.textContent=t==="light"?"Dark mode":"Light mode";}
+ap(st.get("icaTheme"));
+b.onclick=()=>{const t=document.documentElement.dataset.theme==="light"?"dark":"light";st.set("icaTheme",t);ap(t);};
+</script>
+<script>/* Direct lesson link: open #L6.3 (or #L6-3) to jump to that lesson. */
+(function(){var m=(location.hash||"").match(/^#(L[B0-9]+)[.-]([0-9]+)$/i);if(!m)return;var k=m[1].toUpperCase()+"."+m[2];if(document.querySelector('a[href="'+k+'.html"]'))location.replace(k+".html");})();</script>
+</body>
+</html>

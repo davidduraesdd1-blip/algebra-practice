@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>L6.5 Practice</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Practice page: level tabs, one problem card, hint ladder, worked solution. Dark by default, book navy, maroon, gold and cream. */
+:root{
+  --bg:#000000; --card:#243A66; --ink:#F5E9D7; --muted:#C9BFAE; --line:#3E5787;
+  --crimson:#F2A0AB; --gold:#E5A934; --good:#86DDA6; --bad:#FF9E94; --soft:#2D4677; --on-accent:#1B2D52;
+  --band:#7A1F2D; --on-band:#F5E9D7; --band-eye:#E5A934; --btn:#E5A934; --on-btn:#1B2D52;
+  color-scheme:dark;
+  --display:"Oswald",system-ui,sans-serif; --body:"Source Sans 3",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+:root[data-theme="light"]{
+  --bg:#F5E9D7; --card:#FCFAF5; --ink:#1B1B1B; --muted:#5E564B; --line:#C9BFAE;
+  --crimson:#7A1F2D; --gold:#8A6512; --good:#1E7A46; --bad:#B3261E; --soft:#FAE9C9; --on-accent:#fff;
+  --band:#7A1F2D; --on-band:#F5E9D7; --band-eye:#E5A934; --btn:#7A1F2D; --on-btn:#F5E9D7;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body);
+  padding:20px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:965px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+/* full-screen windows: scale the whole page up so it fills the screen */
+@media (min-width:700px){html{zoom:.85}}@media (min-width:1200px){html{zoom:1.06}}
+@media (min-width:1500px){html{zoom:1.23}}
+@media (min-width:1900px){html{zoom:1.45}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top a{color:var(--muted);font:600 14px var(--body);text-decoration:none}
+.top a:hover{color:var(--ink)}
+.theme{background:transparent;border:1.5px solid var(--line);color:var(--muted);font:600 13px var(--body);padding:6px 10px;border-radius:8px;cursor:pointer}
+.eyebrow{font:700 15px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--crimson)}
+h1{font:700 30px/1.15 var(--display);margin:6px 0 4px;text-wrap:balance}
+header{background:var(--band);color:var(--on-band);border-radius:14px;padding:16px 18px}
+header .eyebrow{color:var(--band-eye)}
+header p{margin:0;color:var(--on-band);opacity:.9}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tab{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.tab b{display:block;font:700 14px/1.2 var(--display)}
+.tab span{font-size:14px;color:var(--muted)}
+.tab[aria-pressed="true"]{border-color:var(--crimson);box-shadow:inset 0 0 0 1px var(--crimson)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.qhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.qhead .lvl{font:700 12px/1.6 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.q{font-size:20px;line-height:1.45}
+.q b{font-family:var(--mono);font-weight:500}
+.choices{display:grid;gap:8px}
+.choice{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer}
+.choice input{margin-top:5px;accent-color:var(--crimson)}
+.choice:has(input:checked){border-color:var(--crimson)}
+label.lab{font-weight:600;font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input.ans{flex:1 1 240px;min-width:0;font:500 18px var(--mono);padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible,.tab:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.btn{font:600 16px var(--display);letter-spacing:.02em;padding:11px 16px;border-radius:10px;border:0;cursor:pointer;background:var(--btn);color:var(--on-btn)}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.ghost:disabled{opacity:.45;cursor:default}
+.fb{min-height:24px;font-weight:700}
+.fb.good{color:var(--good)} .fb.bad{color:var(--bad)}
+.hints{display:flex;flex-direction:column;gap:8px}
+.hint{background:var(--soft);border-left:3px solid var(--gold);border-radius:8px;padding:10px 14px;font-size:16px}
+.hint .n{font:700 12px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:2px}
+.sol{background:var(--soft);border-left:3px solid var(--crimson);border-radius:8px;padding:12px 16px}
+.sol .n{font:700 12px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--crimson)}
+.sol ol{margin:6px 0 0;padding-left:20px}
+.sol li{margin:4px 0}
+.howto{font-size:14px;color:var(--muted)}
+.howto code{font-family:var(--mono);background:var(--soft);padding:1px 5px;border-radius:5px}
+.progress{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:420px){.q{font-size:18px}h1{font-size:24px}}
+@media (prefers-reduced-motion:no-preference){.card.pop{animation:pop .25s ease}@keyframes pop{from{transform:scale(.985)}to{transform:none}}}
+/* mathfmt v1 */
+.fr{display:inline-block;text-indent:0;vertical-align:middle;text-align:center;line-height:1.1;margin:0 .08em;font-size:.94em;white-space:nowrap}
+.fr>.fn,.fr>.fd{display:block;padding:0 .16em}
+.fr>.fn{border-bottom:.07em solid currentColor;padding-bottom:.05em}
+.fr>.fd{padding-top:.06em}
+sup .fr,sub .fr{font-size:.9em;line-height:1}
+.fr .fr{font-size:.92em}
+.rd{display:inline-block;text-indent:0;white-space:nowrap;vertical-align:baseline;line-height:1}
+.rd>.ri{display:inline-block;font-size:.58em;vertical-align:.95em;margin-right:-.5em;line-height:1}
+.rd>svg{display:inline-block;width:.58em;height:1.06em;vertical-align:-.2em;overflow:visible}
+.rd>.rc{display:inline-block;border-top:.07em solid currentColor;padding:.06em .08em 0 .04em;line-height:1;vertical-align:baseline}
+.rd>.rc.e{min-width:.55em}
+.rd.t>svg{height:2.3em;vertical-align:-.95em}
+.rd.t>.ri{vertical-align:2em}
+.rd.t>.rc{vertical-align:middle}
+br.sb+.sq{display:inline-block;width:1.4em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="index.html">← All lessons</a><button class="theme" id="theme" type="button">Light mode</button></div>
+  <header>
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="title"></h1>
+    <p>Work it out on paper, then type your final answer. Stuck? Press <b>Hint</b>. Practice only, nothing here is graded.</p>
+  </header>
+
+  <div class="tabs" role="group" aria-label="Level">
+    <button class="tab" type="button" data-level="core" aria-pressed="true"><b>Core</b><span id="coreCount"></span></button>
+    <button class="tab" type="button" data-level="challenge" aria-pressed="false"><b>Challenge ★</b><span id="chalCount"></span></button>
+  </div>
+
+  <div class="card" id="card">
+    <div class="qhead"><span class="lvl" id="lvl"></span><span class="progress" id="progress"></span></div>
+    <div class="q" id="q"></div>
+    <form id="f" autocomplete="off">
+      <div id="choices" class="choices" hidden></div>
+      <div class="row" id="typed">
+        <label class="lab" for="ans" style="flex-basis:100%">Your final answer</label>
+        <input class="ans" id="ans" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" type="submit">Check</button>
+        <button class="btn ghost" type="button" id="hintBtn">Hint</button>
+        <button class="btn ghost" type="button" id="solBtn">Show solution</button>
+        <button class="btn ghost" type="button" id="nextBtn">Next problem →</button>
+      </div>
+    </form>
+    <div class="fb" id="fb" aria-live="polite"></div>
+    <div class="hints" id="hints"></div>
+    <div class="sol" id="sol" hidden></div>
+  </div>
+
+  <p class="howto" id="howto"></p>
+</div>
+
+<script>// Answer checker shared by every practice page and by the build's validator.
+// check(problem, typedAnswer) -> {ok:boolean, msg?:string}
+(function (root) {
+  const FUNCS = ["sqrt", "cbrt", "abs", "log", "ln", "sin", "cos", "tan", "asin", "acos", "atan", "exp"];
+
+  function clean(s) {
+    return String(s).replace(/[−–—]/g, "-").replace(/×|·/g, "*").replace(/÷/g, "/")
+      .replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/⁴/g, "^4")
+      .replace(/∞/g, "inf").replace(/infinity/gi, "inf");
+  }
+
+  // Turn a typed math string into a JS function of the given variables.
+  function compile(src, vars) {
+    vars = vars || [];
+    let s = clean(src).toLowerCase();
+    s = s.replace(/π/g, "pi").replace(/√\(/g, "sqrt(").replace(/∛\(/g, "cbrt(")
+      .replace(/√([0-9.]+|[a-z])/g, "sqrt($1)").replace(/∛([0-9.]+|[a-z])/g, "cbrt($1)");
+    // tokens
+    const toks = [];
+    const re = /\s*(\d+\.?\d*|\.\d+|[a-z]+|\^|\*\*|[-+*/(),])/y;
+    let i = 0;
+    while (i < s.length) {
+      re.lastIndex = i;
+      const m = re.exec(s);
+      if (!m) throw new Error("bad char " + s[i]);
+      let t = m[1];
+      i = re.lastIndex;
+      if (/^[a-z]+$/.test(t)) {
+        // split runs of letters into known names / single variables
+        let k = 0;
+        while (k < t.length) {
+          const names = FUNCS.concat(["pi", "e"]).concat(vars).sort((a, b) => b.length - a.length);
+          const nm = names.find(n => t.startsWith(n, k));
+          if (!nm) throw new Error("unknown " + t.slice(k));
+          toks.push(nm);
+          k += nm.length;
+        }
+      } else toks.push(t);
+    }
+    // implicit multiplication
+    const out = [];
+    const isVal = t => /^[\d.]/.test(t) || t === ")" || t === "pi" || t === "e" || vars.includes(t);
+    const startsVal = t => /^[\d.]/.test(t) || t === "(" || t === "pi" || t === "e" || vars.includes(t) || FUNCS.includes(t);
+    for (let j = 0; j < toks.length; j++) {
+      const prev = j > 0 ? toks[j - 1] : null;
+      if (j > 0 && isVal(prev) && startsVal(toks[j])) out.push("*");
+      const unary = (toks[j] === "-" || toks[j] === "+") && (prev === null || /^[-+*/(,]$/.test(prev) || prev === "^" || prev === "**");
+      if (unary && toks[j] === "+") continue;
+      if (unary && prev !== "^" && prev !== "**") { out.push("(-1)*"); continue; } // JS forbids -a**b
+      out.push(toks[j]);
+    }
+    const map = { sqrt: "Math.sqrt", cbrt: "Math.cbrt", abs: "Math.abs", log: "Math.log10", ln: "Math.log",
+      sin: "S.sin", cos: "S.cos", tan: "S.tan", asin: "S.asin", acos: "S.acos", atan: "S.atan", exp: "Math.exp",
+      pi: "Math.PI", e: "Math.E", "^": "**" };
+    const js = out.map(t => map[t] || t).join("");
+    if (/\*\*\*|^\*|[+\-*/]$/.test(js)) throw new Error("syntax");
+    // trig in degrees (Unit 12 works in degrees)
+    const S = { sin: d => Math.sin(d * Math.PI / 180), cos: d => Math.cos(d * Math.PI / 180), tan: d => Math.tan(d * Math.PI / 180),
+      asin: v => Math.asin(v) * 180 / Math.PI, acos: v => Math.acos(v) * 180 / Math.PI, atan: v => Math.atan(v) * 180 / Math.PI };
+    const f = new Function("S", ...vars, "return (" + js + ");");
+    return (...args) => f(S, ...args);
+  }
+
+  function num(s) {
+    s = clean(s).replace(/(\d)[x×*]10\^/gi, "$1*10^").replace(/^(-?\d{1,3}(,\d{3})+)(\.\d+)?$/, m => m.replace(/,/g, "")).replace(/^\$/, "");
+    const v = compile(s, [])(); if (typeof v !== "number" || !isFinite(v)) throw new Error("nan"); return v; }
+  function close(a, b, tol) { return Math.abs(a - b) <= (tol != null ? tol : 1e-12 + 1e-6 * Math.abs(b)); }
+
+  function sameNum(a, b, p) { try { return close(num(a), num(b), p.tol); } catch (e) { return false; } }
+
+  function sameExpr(a, b, p) {
+    const vars = p.vars || ["x"];
+    let fa, fb;
+    try { fa = compile(a, vars); fb = compile(b, vars); } catch (e) { return false; }
+    let hits = 0;
+    for (let t = 0; t < 12; t++) {
+      const args = vars.map((_, k) => 0.37 + 0.61 * ((t * 7 + k * 3) % 11) / 3 + k * 0.13);
+      const va = fa(...args), vb = fb(...args);
+      if (!isFinite(vb)) continue;
+      if (!isFinite(va) || !close(va, vb, 1e-7 * Math.max(1, Math.abs(vb)))) return false;
+      hits++;
+    }
+    return hits >= 4;
+  }
+
+  function stripLhs(s, p) {
+    let c = clean(s);
+    if (p.lhs) {
+      const want = clean(p.lhs).toLowerCase();
+      const k = c.indexOf("=");
+      if (k < 0 || c.slice(0, k).toLowerCase() !== want) return null;
+      return c.slice(k + 1);
+    }
+    return c;
+  }
+
+  // split a list like "2, -3" or "x=2, x=-3" or "2±√3"
+  function items(s) {
+    let c = clean(String(s).replace(/\bor\b|\band\b/gi, ",")).replace(/^\{|\}$/g, "").replace(/\b[a-z]=/gi, "");
+    const parts = [];
+    for (const part of c.split(/[,;]/).filter(Boolean)) {
+      if (part.includes("±")) { parts.push(part.replace("±", "+")); parts.push(part.replace("±", "-")); }
+      else parts.push(part);
+    }
+    return parts;
+  }
+
+  function sameList(a, b, p) {
+    const A = items(a), B = items(b);
+    if (A.length !== B.length) return false;
+    const used = new Array(B.length).fill(false);
+    for (const x of A) {
+      const j = B.findIndex((y, k) => !used[k] && sameNum(x, y, p));
+      if (j < 0) return false;
+      used[j] = true;
+    }
+    return true;
+  }
+
+  function parsePoint(s) {
+    const c = clean(s);
+    const m = /^\((.+),(.+)\)$/.exec(c);
+    return m ? [m[1], m[2]] : null;
+  }
+
+  function parseInterval(s) {
+    const c = clean(s).toLowerCase().replace(/∪|\bu\b/g, "U").replace(/\s/g, "");
+    if (c === "allrealnumbers" || c === "(-inf,inf)") return [["(", "-inf", "inf", ")"]];
+    const out = [];
+    for (const part of c.split("U")) {
+      const m = /^([\[(])(.+),(.+)([\])])$/.exec(part);
+      if (!m) return null;
+      out.push([m[1], m[2], m[3], m[4]]);
+    }
+    return out;
+  }
+  function endEq(a, b) {
+    const ia = /^[+-]?inf$/.test(a), ib = /^[+-]?inf$/.test(b);
+    if (ia || ib) return ia && ib && (a[0] === "-") === (b[0] === "-");
+    return sameNum(a, b, {});
+  }
+  function sameInterval(a, b) {
+    const A = parseInterval(a), B = parseInterval(b);
+    if (!A || !B || A.length !== B.length) return false;
+    return A.every((x, k) => x[0] === B[k][0] && x[3] === B[k][3] && endEq(x[1], B[k][1]) && endEq(x[2], B[k][2]));
+  }
+
+  function parseComplex(s) {
+    let c = clean(s).toLowerCase().replace(/i(√\([^)]*\)|√[0-9.]+|sqrt\([^)]*\))/g, "$1i");
+    if (!/i/.test(c)) return [c, "0"];
+    const m = /^(.*?)([+-]?[^+-]*)i$/.exec(c.replace(/^([+-]?[^+-]*)i([+-].+)$/, "$2+$1i").replace(/\+\+/g, "+").replace(/\+-/g, "-"));
+    if (!m) return null;
+    let re = m[1] || "0", im = m[2];
+    if (im === "" || im === "+") im = "1";
+    if (im === "-") im = "-1";
+    im = im.replace(/\*$/, "");
+    return [re, im];
+  }
+  function sameComplex(a, b, p) {
+    const A = parseComplex(a), B = parseComplex(b);
+    return !!(A && B && sameNum(A[0], B[0], p) && sameNum(A[1], B[1], p));
+  }
+
+  function norm(s) { return clean(s).toLowerCase().replace(/[.]$/, ""); }
+
+  // rev4: accept "k = 4" / "f(4) = 34" where the prompt shows "k = ?", money like "$3,759.08", and a trailing ° or %
+  function prepNum(s) {
+    let c = String(s == null ? "" : s).trim();
+    c = c.replace(/^(?:[A-Za-zΔθ][A-Za-z0-9_]{0,3}(?:\([^()=]{0,8}\))?)\s*=\s*(?=\S)/, "");
+    c = c.replace(/^([+\-−]?)\s*\$\s*/, "$1").replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
+    c = c.replace(/\s*(?:°|%|degrees?|dollars?)\s*$/i, "");
+    return c;
+  }
+
+  function check(p, typed) {
+    let t = String(typed || "").trim();
+    if ((p.type || "num") === "num") t = t.replace(/(\d)\s*[xX]\s*10\s*\^/g, "$1*10^");
+    if (!t) return { ok: false, msg: "Type an answer first.", empty: true };
+    if (p.forbid) for (const f of p.forbid) if (clean(t).toLowerCase().includes(clean(f).toLowerCase()))
+      return { ok: false, msg: p.forbidMsg || "Equal, but not in the form asked for. Simplify all the way." };
+    if (p.must) for (const f of p.must) if (!new RegExp(f, "i").test(clean(t)))
+      return { ok: false, msg: p.mustMsg || "Not in the form asked for. Check the directions." };
+    const answers = [p.answer].concat(p.accept || []);
+    const type = p.type || "num";
+    for (const ans of answers) {
+      let ok = false;
+      if (type === "num") ok = sameNum(t, ans, p) || sameNum(prepNum(t), prepNum(ans), p);
+      else if (type === "expr") { const s = stripLhs(t, p); ok = s != null && sameExpr(s, stripLhs(ans, p) ?? ans, p); }
+      else if (type === "list") ok = /no\s*solution|∅/i.test(ans) ? /no\s*solution|∅|none/i.test(t) : sameList(t, ans, p);
+      else if (type === "point") { const A = parsePoint(t), B = parsePoint(ans); ok = !!(A && B && sameNum(A[0], B[0], p) && sameNum(A[1], B[1], p)); }
+      else if (type === "interval") ok = sameInterval(t, ans);
+      else if (type === "complex") ok = sameComplex(t, ans, p) || sameComplex(prepNum(t), prepNum(ans), p);
+      else if (type === "choice") ok = norm(t) === norm(ans);
+      else if (type === "text") ok = norm(t) === norm(ans);
+      if (ok) return { ok: true };
+    }
+    if (type === "point" && !parsePoint(t)) return { ok: false, msg: "Write it as an ordered pair, like (2, −3)." };
+    if (type === "interval" && !parseInterval(t)) return { ok: false, msg: "Use interval notation, like (−∞, 4] or [−2, 5)." };
+    if (type === "expr" && p.lhs && stripLhs(t, p) == null) return { ok: false, msg: "Start your answer with " + p.lhs + " =" };
+    return { ok: false, msg: p.wrongMsg || "Not quite. Try a hint, or check your work one step at a time." };
+  }
+
+  const api = { check, compile, sameExpr, sameNum, sameList, sameInterval, sameComplex };
+  if (typeof module !== "undefined") module.exports = api; else root.Checker = api;
+})(this);
+</script>
+<script>
+const DATA = {"lesson":"L6.5","title":"Rational Functions + Slant Asymptotes","unit":"Unit 6","howto":"For one asymptote, type x = −4 or just −4. For a slant asymptote, type y = mx + b. For a hole, type a point like (5, 6).","problems":[{"level":"core","q":"Find the vertical asymptote of **f(x) = (3x − 7)/(x + 4)**. Type the number: x = ?","type":"list","answer":"-4","placeholder":"x = ?","hints":["Set the denominator equal to zero.","Check that the top and bottom share no factor.","x + 4 = 0."],"solution":["No common factor cancels.","x + 4 = 0 gives x = −4.","**x = −4**"],"reject":["4","7/3","3"],"qh":"Find the vertical asymptote of \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">3x − 7\u003c/span>\u003cspan class=\"fd\">x + 4\u003c/span>\u003c/span>\u003c/b>. Type the number: x = ?","hh":["Set the denominator equal to zero.","Check that the top and bottom share no factor.","x + 4 = 0."],"sh":["No common factor cancels.","x + 4 = 0 gives x = −4.","\u003cb>x = −4\u003c/b>"]},{"level":"core","q":"Find the horizontal asymptote of **f(x) = (6x + 1)/(2x − 3)**. Type the number: y = ?","type":"list","answer":"3","placeholder":"y = ?","hints":["Compare the degrees of the top and bottom.","Both have degree 1, so the asymptote is y = (leading coef of top)/(leading coef of bottom).","6/2"],"solution":["Degrees are equal (1 and 1).","y = 6/2.","**y = 3**"],"reject":["6","0"],"qh":"Find the horizontal asymptote of \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">6x + 1\u003c/span>\u003cspan class=\"fd\">2x − 3\u003c/span>\u003c/span>\u003c/b>. Type the number: y = ?","hh":["Compare the degrees of the top and bottom.","Both have degree 1, so the asymptote is y = \u003cspan class=\"fr\">\u003cspan class=\"fn\">leading coef of top\u003c/span>\u003cspan class=\"fd\">leading coef of bottom\u003c/span>\u003c/span>.","\u003cspan class=\"fr\">\u003cspan class=\"fn\">6\u003c/span>\u003cspan class=\"fd\">2\u003c/span>\u003c/span>"],"sh":["Degrees are equal (1 and 1).","y = \u003cspan class=\"fr\">\u003cspan class=\"fn\">6\u003c/span>\u003cspan class=\"fd\">2\u003c/span>\u003c/span>.","\u003cb>y = 3\u003c/b>"]},{"level":"core","q":"Find the horizontal asymptote of **f(x) = (x + 7)/(x² − 1)**. Type the number: y = ?","type":"list","answer":"0","placeholder":"y = ?","hints":["Compare the degrees of the top and bottom.","The top has degree 1 and the bottom has degree 2.","When the bottom degree is bigger, the asymptote is always the same line."],"solution":["deg top = 1 \u003c deg bottom = 2.","So the horizontal asymptote is y = 0.","**y = 0**"],"reject":["1","-7"],"qh":"Find the horizontal asymptote of \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">x + 7\u003c/span>\u003cspan class=\"fd\">x² − 1\u003c/span>\u003c/span>\u003c/b>. Type the number: y = ?","hh":["Compare the degrees of the top and bottom.","The top has degree 1 and the bottom has degree 2.","When the bottom degree is bigger, the asymptote is always the same line."],"sh":["deg top = 1 &lt; deg bottom = 2.","So the horizontal asymptote is y = 0.","\u003cb>y = 0\u003c/b>"]},{"level":"core","q":"Find the hole in the graph of **f(x) = (x² − 4x − 5)/(x − 5)**. Give it as a point.","type":"point","answer":"(5, 6)","placeholder":"(x, y)","hints":["Factor the top: x² − 4x − 5 = (x − 5)(x + 1).","(x − 5) cancels, so the hole is at x = 5. The simplified function is x + 1.","Plug x = 5 into the simplified function to get the height."],"solution":["(x − 5)(x + 1)/(x − 5) → x + 1, with x ≠ 5.","Height: 5 + 1 = 6.","**hole at (5, 6)**"],"reject":["(5, 0)","(-1, 0)"],"qh":"Find the hole in the graph of \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">x² − 4x − 5\u003c/span>\u003cspan class=\"fd\">x − 5\u003c/span>\u003c/span>\u003c/b>. Give it as a point.","hh":["Factor the top: x² − 4x − 5 = (x − 5)(x + 1).","(x − 5) cancels, so the hole is at x = 5. The simplified function is x + 1.","Plug x = 5 into the simplified function to get the height."],"sh":["\u003cspan class=\"fr\">\u003cspan class=\"fn\">(x − 5)(x + 1)\u003c/span>\u003cspan class=\"fd\">x − 5\u003c/span>\u003c/span>\u003cbr class=\"sb\">x + 1, with x ≠ 5.","Height: 5 + 1 = 6.","\u003cb>hole at (5, 6)\u003c/b>"]},{"level":"core","q":"Find the vertical asymptote of **f(x) = (x + 2)/(x² + 5x + 6)**. Type the number: x = ?","type":"list","answer":"-3","placeholder":"x = ?","hints":["Factor the denominator first.","(x + 2)/[(x + 2)(x + 3)]. One factor cancels, and that one is a hole, not an asymptote.","Set what is left in the denominator equal to zero."],"solution":["(x + 2)/[(x + 2)(x + 3)] → 1/(x + 3).","x = −2 is a hole. x + 3 = 0 is the asymptote.","**x = −3**"],"reject":["-2","3"],"qh":"Find the vertical asymptote of \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">x + 2\u003c/span>\u003cspan class=\"fd\">x² + 5x + 6\u003c/span>\u003c/span>\u003c/b>. Type the number: x = ?","hh":["Factor the denominator first.","\u003cspan class=\"fr\">\u003cspan class=\"fn\">x + 2\u003c/span>\u003cspan class=\"fd\">(x + 2)(x + 3)\u003c/span>\u003c/span>. One factor cancels, and that one is a hole, not an asymptote.","Set what is left in the denominator equal to zero."],"sh":["\u003cspan class=\"fr\">\u003cspan class=\"fn\">x + 2\u003c/span>\u003cspan class=\"fd\">(x + 2)(x + 3)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"fr\">\u003cspan class=\"fn\">1\u003c/span>\u003cspan class=\"fd\">x + 3\u003c/span>\u003c/span>.","x = −2 is a hole. x + 3 = 0 is the asymptote.","\u003cb>x = −3\u003c/b>"]},{"level":"core","q":"Find the slant asymptote of **f(x) = (x² + 5x + 1)/(x + 2)**.","type":"expr","answer":"y=x+3","placeholder":"y = ...","lhs":"y","hints":["The top degree is one more than the bottom, so divide.","Use the box method with x and 2 on the side: x² ÷ x = x, then 5x − 2x = 3x gives the next term 3.","Keep the quotient and drop the remainder."],"solution":["Divide: x² + 5x + 1 = (x + 2)(x + 3) − 5.","Quotient x + 3, remainder −5.","**y = x + 3**"],"reject":["y=x+5","y=x+2"],"qh":"Find the slant asymptote of \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">x² + 5x + 1\u003c/span>\u003cspan class=\"fd\">x + 2\u003c/span>\u003c/span>\u003c/b>.","hh":["The top degree is one more than the bottom, so divide.","Use the box method with x and 2 on the side: x² ÷ x = x, then 5x − 2x = 3x gives the next term 3.","Keep the quotient and drop the remainder."],"sh":["Divide: x² + 5x + 1 = (x + 2)(x + 3) − 5.","Quotient x + 3, remainder −5.","\u003cb>y = x + 3\u003c/b>"]},{"level":"challenge","q":"Find the slant asymptote of **f(x) = (3x² + x − 5)/(x − 1)**.","type":"expr","answer":"y=3x+4","placeholder":"y = ...","lhs":"y","hints":["Divide the top by x − 1 with the box method, x and −1 on the side.","3x² ÷ x = 3x and −1 · 3x = −3x; x − (−3x) = 4x gives 4; −1 · 4 = −4, and −5 − (−4) = −1.","The quotient is the slant line. Ignore the remainder −1."],"solution":["Box method: top row 3x, 4; remainder −1.","Quotient 3x + 4.","**y = 3x + 4**"],"reject":["y=3x-2","y=3x+1"],"qh":"Find the slant asymptote of \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">3x² + x − 5\u003c/span>\u003cspan class=\"fd\">x − 1\u003c/span>\u003c/span>\u003c/b>.","hh":["Divide the top by x − 1 with the box method, x and −1 on the side.","3x² ÷ x = 3x and −1 · 3x = −3x\u003cbr class=\"sb\">x − (−3x) = 4x gives 4\u003cbr class=\"sb\">−1 · 4 = −4, and −5 − (−4) = −1.","The quotient is the slant line. Ignore the remainder −1."],"sh":["Box method: top row 3x, 4\u003cbr class=\"sb\">remainder −1.","Quotient 3x + 4.","\u003cb>y = 3x + 4\u003c/b>"]},{"level":"challenge","q":"Find the x-intercept of **f(x) = (x² − 4)/(x² − 5x + 6)**. Type the x-value.","type":"list","answer":"-2","placeholder":"x = ?","hints":["Factor both: top (x + 2)(x − 2), bottom (x − 2)(x − 3).","(x − 2) cancels, so x = 2 is a hole, not an intercept. Simplified: (x + 2)/(x − 3).","x-intercepts come from the numerator = 0 AFTER cancellation."],"solution":["(x + 2)(x − 2)/[(x − 2)(x − 3)] → (x + 2)/(x − 3), x ≠ 2, 3.","x = 2 is a hole (the factor cancelled).","Numerator after cancelling: x + 2 = 0.","**x = −2**, the point (−2, 0)"],"reject":["2, -2","2","3"],"qh":"Find the x-intercept of \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">x² − 4\u003c/span>\u003cspan class=\"fd\">x² − 5x + 6\u003c/span>\u003c/span>\u003c/b>. Type the x-value.","hh":["Factor both: top (x + 2)(x − 2), bottom (x − 2)(x − 3).","(x − 2) cancels, so x = 2 is a hole, not an intercept. Simplified: \u003cspan class=\"fr\">\u003cspan class=\"fn\">x + 2\u003c/span>\u003cspan class=\"fd\">x − 3\u003c/span>\u003c/span>.","x-intercepts come from the numerator = 0 AFTER cancellation."],"sh":["\u003cspan class=\"fr\">\u003cspan class=\"fn\">(x + 2)(x − 2)\u003c/span>\u003cspan class=\"fd\">(x − 2)(x − 3)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"fr\">\u003cspan class=\"fn\">x + 2\u003c/span>\u003cspan class=\"fd\">x − 3\u003c/span>\u003c/span>, x ≠ 2, 3.","x = 2 is a hole (the factor cancelled).","Numerator after cancelling: x + 2 = 0.","\u003cb>x = −2\u003c/b>, the point (−2, 0)"]},{"level":"challenge","q":"List ALL vertical asymptotes of **f(x) = (x² − 9)/(x³ − x² − 6x)**. Type the x-values.","type":"list","answer":"0, -2","placeholder":"x = _, _","hints":["Factor both. Bottom: x(x² − x − 6) = x(x − 3)(x + 2).","Top: (x − 3)(x + 3). Which factor cancels?","(x − 3) cancels and gives a hole. The other zeros of the bottom are asymptotes."],"solution":["(x − 3)(x + 3)/[x(x − 3)(x + 2)] → (x + 3)/[x(x + 2)].","x = 3 is a hole.","**x = 0 and x = −2**"],"reject":["0, 3, -2","3, -3"],"qh":"List ALL vertical asymptotes of \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">x² − 9\u003c/span>\u003cspan class=\"fd\">x³ − x² − 6x\u003c/span>\u003c/span>\u003c/b>. Type the x-values.","hh":["Factor both. Bottom: x(x² − x − 6) = x(x − 3)(x + 2).","Top: (x − 3)(x + 3). Which factor cancels?","(x − 3) cancels and gives a hole. The other zeros of the bottom are asymptotes."],"sh":["\u003cspan class=\"fr\">\u003cspan class=\"fn\">(x − 3)(x + 3)\u003c/span>\u003cspan class=\"fd\">x(x − 3)(x + 2)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"fr\">\u003cspan class=\"fn\">x + 3\u003c/span>\u003cspan class=\"fd\">x(x + 2)\u003c/span>\u003c/span>.","x = 3 is a hole.","\u003cb>x = 0 and x = −2\u003c/b>"]},{"level":"challenge","q":"Find the hole in the graph of **f(x) = (2x² + x − 3)/(x² − 1)**. Give it as a point.","type":"point","answer":"(1, 5/2)","placeholder":"(x, y)","hints":["Factor: top (2x + 3)(x − 1), bottom (x − 1)(x + 1).","(x − 1) cancels, so the hole is at x = 1. Simplified: (2x + 3)/(x + 1).","Plug x = 1 into the simplified function."],"solution":["(2x + 3)(x − 1)/[(x − 1)(x + 1)] → (2x + 3)/(x + 1).","Height: (2 + 3)/(1 + 1) = 5/2.","**hole at (1, 5/2)**"],"reject":["(1, 0)","(-1, 1/2)"],"qh":"Find the hole in the graph of \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">2x² + x − 3\u003c/span>\u003cspan class=\"fd\">x² − 1\u003c/span>\u003c/span>\u003c/b>. Give it as a point.","hh":["Factor: top (2x + 3)(x − 1), bottom (x − 1)(x + 1).","(x − 1) cancels, so the hole is at x = 1. Simplified: \u003cspan class=\"fr\">\u003cspan class=\"fn\">2x + 3\u003c/span>\u003cspan class=\"fd\">x + 1\u003c/span>\u003c/span>.","Plug x = 1 into the simplified function."],"sh":["\u003cspan class=\"fr\">\u003cspan class=\"fn\">(2x + 3)(x − 1)\u003c/span>\u003cspan class=\"fd\">(x − 1)(x + 1)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"fr\">\u003cspan class=\"fn\">2x + 3\u003c/span>\u003cspan class=\"fd\">x + 1\u003c/span>\u003c/span>.","Height: \u003cspan class=\"fr\">\u003cspan class=\"fn\">2 + 3\u003c/span>\u003cspan class=\"fd\">1 + 1\u003c/span>\u003c/span> = \u003cspan class=\"fr\">\u003cspan class=\"fn\">5\u003c/span>\u003cspan class=\"fd\">2\u003c/span>\u003c/span>.","\u003cb>hole at (1, \u003cspan class=\"fr\">\u003cspan class=\"fn\">5\u003c/span>\u003cspan class=\"fd\">2\u003c/span>\u003c/span>)\u003c/b>"]},{"level":"challenge","q":"The function **f(x) = (ax + 1)/(4x − 3)** has a horizontal asymptote at **y = 5**. Find a.","type":"num","answer":"20","placeholder":"a = ?","hints":["Top and bottom have the same degree.","The horizontal asymptote is a/4.","Solve a/4 = 5."],"solution":["Equal degrees: HA is y = a/4.","a/4 = 5.","**a = 20**"],"reject":["5/4","5"],"qh":"The function \u003cb>f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">ax + 1\u003c/span>\u003cspan class=\"fd\">4x − 3\u003c/span>\u003c/span>\u003c/b> has a horizontal asymptote at \u003cb>y = 5\u003c/b>. Find a.","hh":["Top and bottom have the same degree.","The horizontal asymptote is \u003cspan class=\"fr\">\u003cspan class=\"fn\">a\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>.","Solve \u003cspan class=\"fr\">\u003cspan class=\"fn\">a\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span> = 5."],"sh":["Equal degrees: HA is y = \u003cspan class=\"fr\">\u003cspan class=\"fn\">a\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>.","\u003cspan class=\"fr\">\u003cspan class=\"fn\">a\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span> = 5.","\u003cb>a = 20\u003c/b>"]},{"level":"challenge","q":"Which function has a **slant** asymptote?","type":"choice","answer":"C","choices":["f(x) = (x² + 1)/(x² − 4)","f(x) = (x³ + 2)/(x − 1)","f(x) = (x² − 3x)/(x + 2)","f(x) = 5x/(x² + 1)"],"hints":["A slant asymptote happens when the top degree is exactly one more than the bottom degree, with no cancellation that removes it.","Find the degree of the top and bottom for each choice.","Look for degree 2 over degree 1."],"solution":["A: degrees 2 and 2 → horizontal asymptote. B: degrees 3 and 1 → neither. D: degrees 1 and 2 → y = 0.","C: degree 2 over degree 1, and x² − 3x = x(x − 3) shares no factor with x + 2.","**C**"],"reject":["A","B"],"qh":"Which function has a \u003cb>slant\u003c/b> asymptote?","ch":["f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">x² + 1\u003c/span>\u003cspan class=\"fd\">x² − 4\u003c/span>\u003c/span>","f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">x³ + 2\u003c/span>\u003cspan class=\"fd\">x − 1\u003c/span>\u003c/span>","f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">x² − 3x\u003c/span>\u003cspan class=\"fd\">x + 2\u003c/span>\u003c/span>","f(x) = \u003cspan class=\"fr\">\u003cspan class=\"fn\">5x\u003c/span>\u003cspan class=\"fd\">x² + 1\u003c/span>\u003c/span>"],"hh":["A slant asymptote happens when the top degree is exactly one more than the bottom degree, with no cancellation that removes it.","Find the degree of the top and bottom for each choice.","Look for degree 2 over degree 1."],"sh":["A: degrees 2 and 2\u003cbr class=\"sb\">horizontal asymptote.\u003cbr class=\"sb\">B: degrees 3 and 1\u003cbr class=\"sb\">neither.\u003cbr class=\"sb\">D: degrees 1 and 2\u003cbr class=\"sb\">y = 0.","C: degree 2 over degree 1, and x² − 3x = x(x − 3) shares no factor with x + 2.","\u003cb>C\u003c/b>"]}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>");
+const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} } };
+
+// theme: dark unless the viewer picked light
+function applyTheme(t){ if(t==="light") document.documentElement.dataset.theme="light"; else delete document.documentElement.dataset.theme; $("theme").textContent = t==="light" ? "Dark mode" : "Light mode"; }
+applyTheme(store.get("icaTheme"));
+$("theme").onclick = () => { const t = document.documentElement.dataset.theme==="light" ? "dark" : "light"; store.set("icaTheme", t); applyTheme(t); };
+
+$("eyebrow").textContent = DATA.unit + " · " + DATA.lesson + " · Practice";
+$("title").textContent = DATA.title;
+document.title = DATA.lesson + " Practice · " + DATA.title;
+$("howto").innerHTML = md(DATA.howto || "Type fractions like 3/4, square roots like √5 or sqrt(5), exponents like x^2, and ∞ as inf.");
+
+const pools = { core: DATA.problems.filter(p => p.level !== "challenge"), challenge: DATA.problems.filter(p => p.level === "challenge") };
+$("coreCount").textContent = pools.core.length + " problems";
+$("chalCount").textContent = pools.challenge.length + " problems";
+const solvedKey = "icaSolved:" + DATA.lesson;
+const solved = new Set(JSON.parse(store.get(solvedKey) || "[]"));
+let level = "core", order = { core: [], challenge: [] }, pos = { core: 0, challenge: 0 }, cur = null, wrong = 0, hintsShown = 0;
+
+function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function idOf(p){ return DATA.problems.indexOf(p); }
+for (const l of ["core","challenge"]) { const unsolved = pools[l].filter(p => !solved.has(idOf(p))), done = pools[l].filter(p => solved.has(idOf(p))); order[l] = shuffle(unsolved).concat(shuffle(done)); }
+
+function show(){
+  const list = order[level];
+  if (!list.length) { level = level==="core" ? "challenge" : "core"; return show(); }
+  cur = list[pos[level] % list.length]; wrong = 0; hintsShown = 0;
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-pressed", String(t.dataset.level===level)));
+  $("lvl").textContent = level==="core" ? "Core" : "Challenge ★";
+  const n = pools[level].filter(p => solved.has(idOf(p))).length;
+  $("progress").textContent = "Problem " + ((pos[level] % list.length)+1) + " of " + list.length + " · " + n + " solved";
+  $("q").innerHTML = cur.qh || md(cur.q);
+  const isChoice = cur.type === "choice";
+  $("choices").hidden = !isChoice; $("typed").hidden = isChoice;
+  if (isChoice) {
+    $("choices").innerHTML = cur.choices.map((c,i) => { const L = "ABCDEF"[i]; return '<label class="choice"><input type="radio" name="ch" value="'+L+'"><span><b>'+L+'.</b> '+(cur.ch ? cur.ch[i] : md(c))+'</span></label>'; }).join("");
+  } else { $("ans").value = ""; $("ans").placeholder = cur.placeholder || ""; }
+  $("fb").textContent = ""; $("fb").className = "fb"; $("hints").innerHTML = ""; $("sol").hidden = true;
+  updateButtons();
+  const c = $("card"); c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop");
+}
+function updateButtons(){
+  const left = (cur.hints||[]).length - hintsShown;
+  $("hintBtn").textContent = left > 0 ? "Hint (" + left + " left)" : "No more hints";
+  $("hintBtn").disabled = left <= 0;
+  $("solBtn").disabled = !(wrong >= 2 || left <= 0) || !$("sol").hidden;
+  $("solBtn").title = $("solBtn").disabled ? "Unlocks after 2 tries or all the hints" : "";
+}
+function addHint(){
+  if (hintsShown >= (cur.hints||[]).length) return;
+  const h = cur.hints[hintsShown++];
+  $("hints").insertAdjacentHTML("beforeend", '<div class="hint"><span class="n">Hint ' + hintsShown + '</span>' + (cur.hh ? cur.hh[hintsShown - 1] : md(h)) + '</div>');
+  updateButtons();
+}
+function showSol(){
+  $("sol").hidden = false;
+  $("sol").innerHTML = '<span class="n">Worked solution</span><ol>' + cur.solution.map((s, k) => "<li>" + (cur.sh ? cur.sh[k] : md(s)) + "</li>").join("") + "</ol>";
+  updateButtons();
+}
+$("hintBtn").onclick = addHint;
+$("solBtn").onclick = showSol;
+$("nextBtn").onclick = () => { pos[level]++; show(); };
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => { level = t.dataset.level; show(); });
+$("f").addEventListener("submit", e => {
+  e.preventDefault();
+  const typed = cur.type === "choice" ? (document.querySelector('input[name="ch"]:checked')||{}).value : $("ans").value;
+  const r = Checker.check(cur, typed);
+  const fb = $("fb");
+  if (r.empty) { fb.className = "fb bad"; fb.textContent = cur.type==="choice" ? "Pick an answer first." : r.msg; return; }
+  if (r.ok) {
+    solved.add(idOf(cur)); store.set(solvedKey, JSON.stringify([...solved]));
+    fb.className = "fb good"; fb.textContent = "Correct! Press Next problem for another.";
+    $("progress").textContent = $("progress").textContent.replace(/\d+ solved/, pools[level].filter(p => solved.has(idOf(p))).length + " solved");
+    return;
+  }
+  wrong++; fb.className = "fb bad";
+  fb.textContent = r.msg + (wrong >= 2 && $("sol").hidden ? " The worked solution is unlocked." : "");
+  if (wrong === 1 && hintsShown === 0) addHint();
+  updateButtons();
+});
+show();
+</script>
+</body>
+</html>

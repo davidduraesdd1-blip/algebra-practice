@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>L8.7 Practice</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Practice page: level tabs, one problem card, hint ladder, worked solution. Dark by default, book navy, maroon, gold and cream. */
+:root{
+  --bg:#000000; --card:#243A66; --ink:#F5E9D7; --muted:#C9BFAE; --line:#3E5787;
+  --crimson:#F2A0AB; --gold:#E5A934; --good:#86DDA6; --bad:#FF9E94; --soft:#2D4677; --on-accent:#1B2D52;
+  --band:#7A1F2D; --on-band:#F5E9D7; --band-eye:#E5A934; --btn:#E5A934; --on-btn:#1B2D52;
+  color-scheme:dark;
+  --display:"Oswald",system-ui,sans-serif; --body:"Source Sans 3",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+:root[data-theme="light"]{
+  --bg:#F5E9D7; --card:#FCFAF5; --ink:#1B1B1B; --muted:#5E564B; --line:#C9BFAE;
+  --crimson:#7A1F2D; --gold:#8A6512; --good:#1E7A46; --bad:#B3261E; --soft:#FAE9C9; --on-accent:#fff;
+  --band:#7A1F2D; --on-band:#F5E9D7; --band-eye:#E5A934; --btn:#7A1F2D; --on-btn:#F5E9D7;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body);
+  padding:20px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:965px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+/* full-screen windows: scale the whole page up so it fills the screen */
+@media (min-width:700px){html{zoom:.85}}@media (min-width:1200px){html{zoom:1.06}}
+@media (min-width:1500px){html{zoom:1.23}}
+@media (min-width:1900px){html{zoom:1.45}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top a{color:var(--muted);font:600 14px var(--body);text-decoration:none}
+.top a:hover{color:var(--ink)}
+.theme{background:transparent;border:1.5px solid var(--line);color:var(--muted);font:600 13px var(--body);padding:6px 10px;border-radius:8px;cursor:pointer}
+.eyebrow{font:700 15px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--crimson)}
+h1{font:700 30px/1.15 var(--display);margin:6px 0 4px;text-wrap:balance}
+header{background:var(--band);color:var(--on-band);border-radius:14px;padding:16px 18px}
+header .eyebrow{color:var(--band-eye)}
+header p{margin:0;color:var(--on-band);opacity:.9}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tab{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.tab b{display:block;font:700 14px/1.2 var(--display)}
+.tab span{font-size:14px;color:var(--muted)}
+.tab[aria-pressed="true"]{border-color:var(--crimson);box-shadow:inset 0 0 0 1px var(--crimson)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.qhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.qhead .lvl{font:700 12px/1.6 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.q{font-size:20px;line-height:1.45}
+.q b{font-family:var(--mono);font-weight:500}
+.choices{display:grid;gap:8px}
+.choice{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer}
+.choice input{margin-top:5px;accent-color:var(--crimson)}
+.choice:has(input:checked){border-color:var(--crimson)}
+label.lab{font-weight:600;font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input.ans{flex:1 1 240px;min-width:0;font:500 18px var(--mono);padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible,.tab:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.btn{font:600 16px var(--display);letter-spacing:.02em;padding:11px 16px;border-radius:10px;border:0;cursor:pointer;background:var(--btn);color:var(--on-btn)}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.ghost:disabled{opacity:.45;cursor:default}
+.fb{min-height:24px;font-weight:700}
+.fb.good{color:var(--good)} .fb.bad{color:var(--bad)}
+.hints{display:flex;flex-direction:column;gap:8px}
+.hint{background:var(--soft);border-left:3px solid var(--gold);border-radius:8px;padding:10px 14px;font-size:16px}
+.hint .n{font:700 12px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:2px}
+.sol{background:var(--soft);border-left:3px solid var(--crimson);border-radius:8px;padding:12px 16px}
+.sol .n{font:700 12px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--crimson)}
+.sol ol{margin:6px 0 0;padding-left:20px}
+.sol li{margin:4px 0}
+.howto{font-size:14px;color:var(--muted)}
+.howto code{font-family:var(--mono);background:var(--soft);padding:1px 5px;border-radius:5px}
+.progress{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:420px){.q{font-size:18px}h1{font-size:24px}}
+@media (prefers-reduced-motion:no-preference){.card.pop{animation:pop .25s ease}@keyframes pop{from{transform:scale(.985)}to{transform:none}}}
+/* mathfmt v1 */
+.fr{display:inline-block;text-indent:0;vertical-align:middle;text-align:center;line-height:1.1;margin:0 .08em;font-size:.94em;white-space:nowrap}
+.fr>.fn,.fr>.fd{display:block;padding:0 .16em}
+.fr>.fn{border-bottom:.07em solid currentColor;padding-bottom:.05em}
+.fr>.fd{padding-top:.06em}
+sup .fr,sub .fr{font-size:.9em;line-height:1}
+.fr .fr{font-size:.92em}
+.rd{display:inline-block;text-indent:0;white-space:nowrap;vertical-align:baseline;line-height:1}
+.rd>.ri{display:inline-block;font-size:.58em;vertical-align:.95em;margin-right:-.5em;line-height:1}
+.rd>svg{display:inline-block;width:.58em;height:1.06em;vertical-align:-.2em;overflow:visible}
+.rd>.rc{display:inline-block;border-top:.07em solid currentColor;padding:.06em .08em 0 .04em;line-height:1;vertical-align:baseline}
+.rd>.rc.e{min-width:.55em}
+.rd.t>svg{height:2.3em;vertical-align:-.95em}
+.rd.t>.ri{vertical-align:2em}
+.rd.t>.rc{vertical-align:middle}
+br.sb+.sq{display:inline-block;width:1.4em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="index.html">← All lessons</a><button class="theme" id="theme" type="button">Light mode</button></div>
+  <header>
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="title"></h1>
+    <p>Work it out on paper, then type your final answer. Stuck? Press <b>Hint</b>. Practice only, nothing here is graded.</p>
+  </header>
+
+  <div class="tabs" role="group" aria-label="Level">
+    <button class="tab" type="button" data-level="core" aria-pressed="true"><b>Core</b><span id="coreCount"></span></button>
+    <button class="tab" type="button" data-level="challenge" aria-pressed="false"><b>Challenge ★</b><span id="chalCount"></span></button>
+  </div>
+
+  <div class="card" id="card">
+    <div class="qhead"><span class="lvl" id="lvl"></span><span class="progress" id="progress"></span></div>
+    <div class="q" id="q"></div>
+    <form id="f" autocomplete="off">
+      <div id="choices" class="choices" hidden></div>
+      <div class="row" id="typed">
+        <label class="lab" for="ans" style="flex-basis:100%">Your final answer</label>
+        <input class="ans" id="ans" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" type="submit">Check</button>
+        <button class="btn ghost" type="button" id="hintBtn">Hint</button>
+        <button class="btn ghost" type="button" id="solBtn">Show solution</button>
+        <button class="btn ghost" type="button" id="nextBtn">Next problem →</button>
+      </div>
+    </form>
+    <div class="fb" id="fb" aria-live="polite"></div>
+    <div class="hints" id="hints"></div>
+    <div class="sol" id="sol" hidden></div>
+  </div>
+
+  <p class="howto" id="howto"></p>
+</div>
+
+<script>// Answer checker shared by every practice page and by the build's validator.
+// check(problem, typedAnswer) -> {ok:boolean, msg?:string}
+(function (root) {
+  const FUNCS = ["sqrt", "cbrt", "abs", "log", "ln", "sin", "cos", "tan", "asin", "acos", "atan", "exp"];
+
+  function clean(s) {
+    return String(s).replace(/[−–—]/g, "-").replace(/×|·/g, "*").replace(/÷/g, "/")
+      .replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/⁴/g, "^4")
+      .replace(/∞/g, "inf").replace(/infinity/gi, "inf");
+  }
+
+  // Turn a typed math string into a JS function of the given variables.
+  function compile(src, vars) {
+    vars = vars || [];
+    let s = clean(src).toLowerCase();
+    s = s.replace(/π/g, "pi").replace(/√\(/g, "sqrt(").replace(/∛\(/g, "cbrt(")
+      .replace(/√([0-9.]+|[a-z])/g, "sqrt($1)").replace(/∛([0-9.]+|[a-z])/g, "cbrt($1)");
+    // tokens
+    const toks = [];
+    const re = /\s*(\d+\.?\d*|\.\d+|[a-z]+|\^|\*\*|[-+*/(),])/y;
+    let i = 0;
+    while (i < s.length) {
+      re.lastIndex = i;
+      const m = re.exec(s);
+      if (!m) throw new Error("bad char " + s[i]);
+      let t = m[1];
+      i = re.lastIndex;
+      if (/^[a-z]+$/.test(t)) {
+        // split runs of letters into known names / single variables
+        let k = 0;
+        while (k < t.length) {
+          const names = FUNCS.concat(["pi", "e"]).concat(vars).sort((a, b) => b.length - a.length);
+          const nm = names.find(n => t.startsWith(n, k));
+          if (!nm) throw new Error("unknown " + t.slice(k));
+          toks.push(nm);
+          k += nm.length;
+        }
+      } else toks.push(t);
+    }
+    // implicit multiplication
+    const out = [];
+    const isVal = t => /^[\d.]/.test(t) || t === ")" || t === "pi" || t === "e" || vars.includes(t);
+    const startsVal = t => /^[\d.]/.test(t) || t === "(" || t === "pi" || t === "e" || vars.includes(t) || FUNCS.includes(t);
+    for (let j = 0; j < toks.length; j++) {
+      const prev = j > 0 ? toks[j - 1] : null;
+      if (j > 0 && isVal(prev) && startsVal(toks[j])) out.push("*");
+      const unary = (toks[j] === "-" || toks[j] === "+") && (prev === null || /^[-+*/(,]$/.test(prev) || prev === "^" || prev === "**");
+      if (unary && toks[j] === "+") continue;
+      if (unary && prev !== "^" && prev !== "**") { out.push("(-1)*"); continue; } // JS forbids -a**b
+      out.push(toks[j]);
+    }
+    const map = { sqrt: "Math.sqrt", cbrt: "Math.cbrt", abs: "Math.abs", log: "Math.log10", ln: "Math.log",
+      sin: "S.sin", cos: "S.cos", tan: "S.tan", asin: "S.asin", acos: "S.acos", atan: "S.atan", exp: "Math.exp",
+      pi: "Math.PI", e: "Math.E", "^": "**" };
+    const js = out.map(t => map[t] || t).join("");
+    if (/\*\*\*|^\*|[+\-*/]$/.test(js)) throw new Error("syntax");
+    // trig in degrees (Unit 12 works in degrees)
+    const S = { sin: d => Math.sin(d * Math.PI / 180), cos: d => Math.cos(d * Math.PI / 180), tan: d => Math.tan(d * Math.PI / 180),
+      asin: v => Math.asin(v) * 180 / Math.PI, acos: v => Math.acos(v) * 180 / Math.PI, atan: v => Math.atan(v) * 180 / Math.PI };
+    const f = new Function("S", ...vars, "return (" + js + ");");
+    return (...args) => f(S, ...args);
+  }
+
+  function num(s) {
+    s = clean(s).replace(/(\d)[x×*]10\^/gi, "$1*10^").replace(/^(-?\d{1,3}(,\d{3})+)(\.\d+)?$/, m => m.replace(/,/g, "")).replace(/^\$/, "");
+    const v = compile(s, [])(); if (typeof v !== "number" || !isFinite(v)) throw new Error("nan"); return v; }
+  function close(a, b, tol) { return Math.abs(a - b) <= (tol != null ? tol : 1e-12 + 1e-6 * Math.abs(b)); }
+
+  function sameNum(a, b, p) { try { return close(num(a), num(b), p.tol); } catch (e) { return false; } }
+
+  function sameExpr(a, b, p) {
+    const vars = p.vars || ["x"];
+    let fa, fb;
+    try { fa = compile(a, vars); fb = compile(b, vars); } catch (e) { return false; }
+    let hits = 0;
+    for (let t = 0; t < 12; t++) {
+      const args = vars.map((_, k) => 0.37 + 0.61 * ((t * 7 + k * 3) % 11) / 3 + k * 0.13);
+      const va = fa(...args), vb = fb(...args);
+      if (!isFinite(vb)) continue;
+      if (!isFinite(va) || !close(va, vb, 1e-7 * Math.max(1, Math.abs(vb)))) return false;
+      hits++;
+    }
+    return hits >= 4;
+  }
+
+  function stripLhs(s, p) {
+    let c = clean(s);
+    if (p.lhs) {
+      const want = clean(p.lhs).toLowerCase();
+      const k = c.indexOf("=");
+      if (k < 0 || c.slice(0, k).toLowerCase() !== want) return null;
+      return c.slice(k + 1);
+    }
+    return c;
+  }
+
+  // split a list like "2, -3" or "x=2, x=-3" or "2±√3"
+  function items(s) {
+    let c = clean(String(s).replace(/\bor\b|\band\b/gi, ",")).replace(/^\{|\}$/g, "").replace(/\b[a-z]=/gi, "");
+    const parts = [];
+    for (const part of c.split(/[,;]/).filter(Boolean)) {
+      if (part.includes("±")) { parts.push(part.replace("±", "+")); parts.push(part.replace("±", "-")); }
+      else parts.push(part);
+    }
+    return parts;
+  }
+
+  function sameList(a, b, p) {
+    const A = items(a), B = items(b);
+    if (A.length !== B.length) return false;
+    const used = new Array(B.length).fill(false);
+    for (const x of A) {
+      const j = B.findIndex((y, k) => !used[k] && sameNum(x, y, p));
+      if (j < 0) return false;
+      used[j] = true;
+    }
+    return true;
+  }
+
+  function parsePoint(s) {
+    const c = clean(s);
+    const m = /^\((.+),(.+)\)$/.exec(c);
+    return m ? [m[1], m[2]] : null;
+  }
+
+  function parseInterval(s) {
+    const c = clean(s).toLowerCase().replace(/∪|\bu\b/g, "U").replace(/\s/g, "");
+    if (c === "allrealnumbers" || c === "(-inf,inf)") return [["(", "-inf", "inf", ")"]];
+    const out = [];
+    for (const part of c.split("U")) {
+      const m = /^([\[(])(.+),(.+)([\])])$/.exec(part);
+      if (!m) return null;
+      out.push([m[1], m[2], m[3], m[4]]);
+    }
+    return out;
+  }
+  function endEq(a, b) {
+    const ia = /^[+-]?inf$/.test(a), ib = /^[+-]?inf$/.test(b);
+    if (ia || ib) return ia && ib && (a[0] === "-") === (b[0] === "-");
+    return sameNum(a, b, {});
+  }
+  function sameInterval(a, b) {
+    const A = parseInterval(a), B = parseInterval(b);
+    if (!A || !B || A.length !== B.length) return false;
+    return A.every((x, k) => x[0] === B[k][0] && x[3] === B[k][3] && endEq(x[1], B[k][1]) && endEq(x[2], B[k][2]));
+  }
+
+  function parseComplex(s) {
+    let c = clean(s).toLowerCase().replace(/i(√\([^)]*\)|√[0-9.]+|sqrt\([^)]*\))/g, "$1i");
+    if (!/i/.test(c)) return [c, "0"];
+    const m = /^(.*?)([+-]?[^+-]*)i$/.exec(c.replace(/^([+-]?[^+-]*)i([+-].+)$/, "$2+$1i").replace(/\+\+/g, "+").replace(/\+-/g, "-"));
+    if (!m) return null;
+    let re = m[1] || "0", im = m[2];
+    if (im === "" || im === "+") im = "1";
+    if (im === "-") im = "-1";
+    im = im.replace(/\*$/, "");
+    return [re, im];
+  }
+  function sameComplex(a, b, p) {
+    const A = parseComplex(a), B = parseComplex(b);
+    return !!(A && B && sameNum(A[0], B[0], p) && sameNum(A[1], B[1], p));
+  }
+
+  function norm(s) { return clean(s).toLowerCase().replace(/[.]$/, ""); }
+
+  // rev4: accept "k = 4" / "f(4) = 34" where the prompt shows "k = ?", money like "$3,759.08", and a trailing ° or %
+  function prepNum(s) {
+    let c = String(s == null ? "" : s).trim();
+    c = c.replace(/^(?:[A-Za-zΔθ][A-Za-z0-9_]{0,3}(?:\([^()=]{0,8}\))?)\s*=\s*(?=\S)/, "");
+    c = c.replace(/^([+\-−]?)\s*\$\s*/, "$1").replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
+    c = c.replace(/\s*(?:°|%|degrees?|dollars?)\s*$/i, "");
+    return c;
+  }
+
+  function check(p, typed) {
+    let t = String(typed || "").trim();
+    if ((p.type || "num") === "num") t = t.replace(/(\d)\s*[xX]\s*10\s*\^/g, "$1*10^");
+    if (!t) return { ok: false, msg: "Type an answer first.", empty: true };
+    if (p.forbid) for (const f of p.forbid) if (clean(t).toLowerCase().includes(clean(f).toLowerCase()))
+      return { ok: false, msg: p.forbidMsg || "Equal, but not in the form asked for. Simplify all the way." };
+    if (p.must) for (const f of p.must) if (!new RegExp(f, "i").test(clean(t)))
+      return { ok: false, msg: p.mustMsg || "Not in the form asked for. Check the directions." };
+    const answers = [p.answer].concat(p.accept || []);
+    const type = p.type || "num";
+    for (const ans of answers) {
+      let ok = false;
+      if (type === "num") ok = sameNum(t, ans, p) || sameNum(prepNum(t), prepNum(ans), p);
+      else if (type === "expr") { const s = stripLhs(t, p); ok = s != null && sameExpr(s, stripLhs(ans, p) ?? ans, p); }
+      else if (type === "list") ok = /no\s*solution|∅/i.test(ans) ? /no\s*solution|∅|none/i.test(t) : sameList(t, ans, p);
+      else if (type === "point") { const A = parsePoint(t), B = parsePoint(ans); ok = !!(A && B && sameNum(A[0], B[0], p) && sameNum(A[1], B[1], p)); }
+      else if (type === "interval") ok = sameInterval(t, ans);
+      else if (type === "complex") ok = sameComplex(t, ans, p) || sameComplex(prepNum(t), prepNum(ans), p);
+      else if (type === "choice") ok = norm(t) === norm(ans);
+      else if (type === "text") ok = norm(t) === norm(ans);
+      if (ok) return { ok: true };
+    }
+    if (type === "point" && !parsePoint(t)) return { ok: false, msg: "Write it as an ordered pair, like (2, −3)." };
+    if (type === "interval" && !parseInterval(t)) return { ok: false, msg: "Use interval notation, like (−∞, 4] or [−2, 5)." };
+    if (type === "expr" && p.lhs && stripLhs(t, p) == null) return { ok: false, msg: "Start your answer with " + p.lhs + " =" };
+    return { ok: false, msg: p.wrongMsg || "Not quite. Try a hint, or check your work one step at a time." };
+  }
+
+  const api = { check, compile, sameExpr, sameNum, sameList, sameInterval, sameComplex };
+  if (typeof module !== "undefined") module.exports = api; else root.Checker = api;
+})(this);
+</script>
+<script>
+const DATA = {"lesson":"L8.7","title":"Applications: Projectile, Max/Min, Optimization","unit":"Unit 8","howto":"Type just the number, with no units or $ sign. Round only when the problem says to.","problems":[{"level":"core","q":"A ball is thrown upward. Its height in feet after t seconds is **h(t) = −16t² + 80t + 6**. After how many **seconds** does it reach its maximum height?","type":"num","answer":"2.5","placeholder":"seconds","hints":["The max height is at the vertex. Use **t = −b/(2a)**.","a = −16, b = 80.","t = −80/(2·(−16)) = −80/(−32)."],"solution":["t = −80/(2·(−16)).","= 80/32.","**t = 2.5 seconds**"],"reject":["5","106","-2.5"],"qh":"A ball is thrown upward. Its height in feet after t seconds is \u003cb>h(t) = −16t² + 80t + 6\u003c/b>. After how many \u003cb>seconds\u003c/b> does it reach its maximum height?","hh":["The max height is at the vertex. Use \u003cb>t = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">b\u003c/span>\u003cspan class=\"fd\">2a\u003c/span>\u003c/span>\u003c/b>.","a = −16, b = 80.","t = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">80\u003c/span>\u003cspan class=\"fd\">2·(−16)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −\u003cspan class=\"fr\">\u003cspan class=\"fn\">80\u003c/span>\u003cspan class=\"fd\">−32\u003c/span>\u003c/span>."],"sh":["t = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">80\u003c/span>\u003cspan class=\"fd\">2·(−16)\u003c/span>\u003c/span>.","= \u003cspan class=\"fr\">\u003cspan class=\"fn\">80\u003c/span>\u003cspan class=\"fd\">32\u003c/span>\u003c/span>.","\u003cb>t = 2.5 seconds\u003c/b>"]},{"level":"core","q":"A ball's height in feet after t seconds is **h(t) = −16t² + 64t + 10**. What is its **maximum height** in feet?","type":"num","answer":"74","placeholder":"feet","hints":["First find the time of the max: t = −b/(2a).","t = −64/(−32) = 2.","The max height is h(2)."],"solution":["t = −64/(2·(−16)) = 2.","h(2) = −16(4) + 128 + 10 = −64 + 128 + 10.","**74 feet**"],"reject":["2","10","138"],"qh":"A ball's height in feet after t seconds is \u003cb>h(t) = −16t² + 64t + 10\u003c/b>. What is its \u003cb>maximum height\u003c/b> in feet?","hh":["First find the time of the max: t = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">b\u003c/span>\u003cspan class=\"fd\">2a\u003c/span>\u003c/span>.","t = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">64\u003c/span>\u003cspan class=\"fd\">−32\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 2.","The max height is h(2)."],"sh":["t = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">64\u003c/span>\u003cspan class=\"fd\">2·(−16)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 2.","h(2) = −16(4) + 128 + 10\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −64 + 128 + 10.","\u003cb>74 feet\u003c/b>"]},{"level":"core","q":"A company's weekly revenue is **R(x) = −4x² + 120x + 300** dollars, where x is the number of price increases. What value of **x** gives the maximum revenue?","type":"num","answer":"15","placeholder":"x = ?","hints":["Max revenue is at the vertex: **x = −b/(2a)**.","a = −4 and b = 120.","x = −120/(2·(−4)) = −120/(−8)."],"solution":["x = −120/(−8).","**x = 15**"],"reject":["30","-15","1200"],"qh":"A company's weekly revenue is \u003cb>R(x) = −4x² + 120x + 300\u003c/b> dollars, where x is the number of price increases. What value of \u003cb>x\u003c/b> gives the maximum revenue?","hh":["Max revenue is at the vertex: \u003cb>x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">b\u003c/span>\u003cspan class=\"fd\">2a\u003c/span>\u003c/span>\u003c/b>.","a = −4 and b = 120.","x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">120\u003c/span>\u003cspan class=\"fd\">2·(−4)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −\u003cspan class=\"fr\">\u003cspan class=\"fn\">120\u003c/span>\u003cspan class=\"fd\">−8\u003c/span>\u003c/span>."],"sh":["x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">120\u003c/span>\u003cspan class=\"fd\">−8\u003c/span>\u003c/span>.","\u003cb>x = 15\u003c/b>"]},{"level":"core","q":"A store's daily revenue is **R(x) = −2x² + 60x + 50** dollars. What is the **maximum revenue** in dollars?","type":"num","answer":"500","placeholder":"dollars","hints":["Find the x of the vertex first.","x = −60/(2·(−2)) = 15.","The maximum revenue is R(15)."],"solution":["x = −60/(−4) = 15.","R(15) = −2(225) + 900 + 50 = −450 + 950.","**$500**"],"reject":["15","950","1400"],"qh":"A store's daily revenue is \u003cb>R(x) = −2x² + 60x + 50\u003c/b> dollars. What is the \u003cb>maximum revenue\u003c/b> in dollars?","hh":["Find the x of the vertex first.","x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">60\u003c/span>\u003cspan class=\"fd\">2·(−2)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 15.","The maximum revenue is R(15)."],"sh":["x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">60\u003c/span>\u003cspan class=\"fd\">−4\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 15.","R(15) = −2(225) + 900 + 50\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −450 + 950.","\u003cb>$500\u003c/b>"]},{"level":"core","q":"A rock is thrown from a cliff. Its height above the water in feet is **h(t) = −16t² + 32t + 128**. After how many **seconds** does it hit the water?","type":"num","answer":"4","placeholder":"seconds","hints":["It hits the water when **h(t) = 0**.","−16t² + 32t + 128 = 0. Divide every term by −16: t² − 2t − 8 = 0.","Factor: (t − 4)(t + 2) = 0. Time can't be negative."],"solution":["−16t² + 32t + 128 = 0 → t² − 2t − 8 = 0.","(t − 4)(t + 2) = 0 → t = 4 or t = −2.","Reject the negative time: **4 seconds**"],"reject":["-2","1","144"],"qh":"A rock is thrown from a cliff. Its height above the water in feet is \u003cb>h(t) = −16t² + 32t + 128\u003c/b>. After how many \u003cb>seconds\u003c/b> does it hit the water?","hh":["It hits the water when \u003cb>h(t) = 0\u003c/b>.","−16t² + 32t + 128 = 0. Divide every term by −16: t² − 2t − 8 = 0.","Factor: (t − 4)(t + 2) = 0. Time can't be negative."],"sh":["−16t² + 32t + 128 = 0\u003cbr class=\"sb\">t² − 2t − 8 = 0.","(t − 4)(t + 2) = 0\u003cbr class=\"sb\">t = 4 or t = −2.","Reject the negative time: \u003cb>4 seconds\u003c/b>"]},{"level":"core","q":"Two numbers add to **30**. What is the **largest possible product** of the two numbers?","type":"num","answer":"225","placeholder":"product","hints":["Call one number x. The other is 30 − x.","Product P(x) = x(30 − x) = −x² + 30x. Find the vertex.","x = −30/(2·(−1)) = 15. Then the other number is 15 too."],"solution":["P(x) = x(30 − x) = −x² + 30x.","Vertex at x = 15, so the numbers are 15 and 15.","P = 15 · 15 = **225**"],"reject":["15","900","200"],"qh":"Two numbers add to \u003cb>30\u003c/b>. What is the \u003cb>largest possible product\u003c/b> of the two numbers?","hh":["Call one number x. The other is 30 − x.","Product P(x) = x(30 − x)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −x² + 30x.\u003cbr class=\"sb\">Find the vertex.","x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">30\u003c/span>\u003cspan class=\"fd\">2·(−1)\u003c/span>\u003c/span> = 15. Then the other number is 15 too."],"sh":["P(x) = x(30 − x)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −x² + 30x.","Vertex at x = 15, so the numbers are 15 and 15.","P = 15 · 15\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= \u003cb>225\u003c/b>"]},{"level":"challenge","q":"A ball's height in feet is **h(t) = −16t² + 56t + 4**. When does it hit the ground? Round to the nearest hundredth of a second.","type":"num","answer":"3.57","tol":0.01,"placeholder":"seconds","hints":["Set **h(t) = 0** and use the quadratic formula.","a = −16, b = 56, c = 4. Δ = 56² − 4(−16)(4) = 3136 + 256 = 3392.","t = (−56 ± √3392)/(−32). Keep the positive time."],"solution":["Δ = 3136 + 256 = 3392, √3392 ≈ 58.24.","t = (−56 − 58.24)/(−32) ≈ 114.24/32.","**t ≈ 3.57 seconds**"],"reject":["-0.07","1.75","53"],"qh":"A ball's height in feet is \u003cb>h(t) = −16t² + 56t + 4\u003c/b>. When does it hit the ground? Round to the nearest hundredth of a second.","hh":["Set \u003cb>h(t) = 0\u003c/b> and use the quadratic formula.","a = −16, b = 56, c = 4. Δ\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 56² − 4(−16)(4)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 3136 + 256\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 3392.","t = \u003cspan class=\"fr\">\u003cspan class=\"fn\">−56 ± \u003cspan class=\"rd\">\u003csvg viewBox=\"0 0 10 20\" preserveAspectRatio=\"none\" aria-hidden=\"true\">\u003cpath d=\"M0.5 12.4 L2.7 10.9 L5.4 19.3 L10 0.6 L10.8 0.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linejoin=\"miter\"/>\u003c/svg>\u003cspan class=\"rc\">3392\u003c/span>\u003c/span>\u003c/span>\u003cspan class=\"fd\">−32\u003c/span>\u003c/span>. Keep the positive time."],"sh":["Δ = 3136 + 256\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 3392, \u003cspan class=\"rd\">\u003csvg viewBox=\"0 0 10 20\" preserveAspectRatio=\"none\" aria-hidden=\"true\">\u003cpath d=\"M0.5 12.4 L2.7 10.9 L5.4 19.3 L10 0.6 L10.8 0.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linejoin=\"miter\"/>\u003c/svg>\u003cspan class=\"rc\">3392\u003c/span>\u003c/span> ≈ 58.24.","t = \u003cspan class=\"fr\">\u003cspan class=\"fn\">−56 − 58.24\u003c/span>\u003cspan class=\"fd\">−32\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>≈ \u003cspan class=\"fr\">\u003cspan class=\"fn\">114.24\u003c/span>\u003cspan class=\"fd\">32\u003c/span>\u003c/span>.","\u003cb>t ≈ 3.57 seconds\u003c/b>"]},{"level":"challenge","q":"A ball is launched upward. Its height in **meters** is **h(t) = −4.9t² + 19.6t + 2**. What is its maximum height in meters?","type":"num","answer":"21.6","tol":0.01,"placeholder":"meters","hints":["Time of max: t = −b/(2a) = −19.6/(2·(−4.9)).","t = −19.6/(−9.8) = 2.","Max height = h(2) = −4.9(4) + 19.6(2) + 2."],"solution":["t = 19.6/9.8 = 2 s.","h(2) = −19.6 + 39.2 + 2.","**21.6 meters**"],"reject":["2","41.2","40.8"],"qh":"A ball is launched upward. Its height in \u003cb>meters\u003c/b> is \u003cb>h(t) = −4.9t² + 19.6t + 2\u003c/b>. What is its maximum height in meters?","hh":["Time of max: t = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">b\u003c/span>\u003cspan class=\"fd\">2a\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −\u003cspan class=\"fr\">\u003cspan class=\"fn\">19.6\u003c/span>\u003cspan class=\"fd\">2·(−4.9)\u003c/span>\u003c/span>.","t = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">19.6\u003c/span>\u003cspan class=\"fd\">−9.8\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 2.","Max height = h(2)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −4.9(4) + 19.6(2) + 2."],"sh":["t = \u003cspan class=\"fr\">\u003cspan class=\"fn\">19.6\u003c/span>\u003cspan class=\"fd\">9.8\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 2 s.","h(2) = −19.6 + 39.2 + 2.","\u003cb>21.6 meters\u003c/b>"]},{"level":"challenge","q":"A rectangular garden is fenced on three sides, with a straight river as the fourth side (no fence there). There is **180 ft** of fencing. What is the **maximum area** in square feet?","type":"num","answer":"4050","placeholder":"square feet","hints":["Let W be each side touching the river and L the side across from it: L + 2W = 180.","L = 180 − 2W, so A(W) = W(180 − 2W) = −2W² + 180W.","Vertex: W = −180/(2·(−2)) = 45. Find L, then multiply."],"solution":["A(W) = W(180 − 2W) = −2W² + 180W.","W = 45 ft, L = 180 − 90 = 90 ft.","A = 45 · 90 = **4,050 sq ft**"],"reject":["2025","8100","45"],"qh":"A rectangular garden is fenced on three sides, with a straight river as the fourth side (no fence there). There is \u003cb>180 ft\u003c/b> of fencing. What is the \u003cb>maximum area\u003c/b> in square feet?","hh":["Let W be each side touching the river and L the side across from it: L + 2W = 180.","L = 180 − 2W, so A(W) = W(180 − 2W)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −2W² + 180W.","Vertex: W = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">180\u003c/span>\u003cspan class=\"fd\">2·(−2)\u003c/span>\u003c/span> = 45. Find L, then multiply."],"sh":["A(W) = W(180 − 2W)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −2W² + 180W.","W = 45 ft, L = 180 − 90\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 90 ft.","A = 45 · 90\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= \u003cb>4,050 sq ft\u003c/b>"]},{"level":"challenge","q":"A store sells **240 hats a week at $15** each. For every **$1** increase in price, it sells **12 fewer** hats. What price, in dollars, **maximizes revenue**?","type":"num","answer":"17.50","tol":0.01,"placeholder":"dollars","hints":["Let x = number of $1 increases. Price = 15 + x, hats sold = 240 − 12x.","R(x) = (15 + x)(240 − 12x) = −12x² + 60x + 3600.","Vertex: x = −60/(2·(−12)) = 2.5. The price is 15 + x."],"solution":["R(x) = (15 + x)(240 − 12x) = −12x² + 60x + 3600.","x = −60/(−24) = 2.5.","Price = 15 + 2.5 = **$17.50**"],"reject":["2.5","3675","20"],"qh":"A store sells \u003cb>240 hats a week at $15\u003c/b> each. For every \u003cb>$1\u003c/b> increase in price, it sells \u003cb>12 fewer\u003c/b> hats. What price, in dollars, \u003cb>maximizes revenue\u003c/b>?","hh":["Let x = number of $1 increases. Price = 15 + x, hats sold = 240 − 12x.","R(x) = (15 + x)(240 − 12x)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −12x² + 60x + 3600.","Vertex: x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">60\u003c/span>\u003cspan class=\"fd\">2·(−12)\u003c/span>\u003c/span> = 2.5. The price is 15 + x."],"sh":["R(x) = (15 + x)(240 − 12x)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −12x² + 60x + 3600.","x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">60\u003c/span>\u003cspan class=\"fd\">−24\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 2.5.","Price = 15 + 2.5\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= \u003cb>$17.50\u003c/b>"]},{"level":"challenge","q":"A farmer has **360 ft** of fencing for a rectangular pen against a barn (the barn side needs no fence). One more fence, perpendicular to the barn, splits the pen into two equal pens. What is the **maximum total area** in square feet?","type":"num","answer":"10800","placeholder":"square feet","hints":["Let W be each fence perpendicular to the barn and L the side parallel to it. There are **three** fences of length W: L + 3W = 360.","L = 360 − 3W, so A(W) = W(360 − 3W) = −3W² + 360W.","Vertex: W = −360/(2·(−3)) = 60. Find L, then multiply."],"solution":["L + 3W = 360 → A(W) = W(360 − 3W) = −3W² + 360W.","W = −360/(2·(−3)) = 60 ft, L = 360 − 180 = 180 ft.","A = 60 · 180 = **10,800 sq ft**"],"reject":["16200","8100","60","180"],"qh":"A farmer has \u003cb>360 ft\u003c/b> of fencing for a rectangular pen against a barn (the barn side needs no fence). One more fence, perpendicular to the barn, splits the pen into two equal pens. What is the \u003cb>maximum total area\u003c/b> in square feet?","hh":["Let W be each fence perpendicular to the barn and L the side parallel to it. There are \u003cb>three\u003c/b> fences of length W: L + 3W = 360.","L = 360 − 3W, so A(W) = W(360 − 3W)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −3W² + 360W.","Vertex: W = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">360\u003c/span>\u003cspan class=\"fd\">2·(−3)\u003c/span>\u003c/span> = 60. Find L, then multiply."],"sh":["L + 3W = 360\u003cbr class=\"sb\">A(W) = W(360 − 3W)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −3W² + 360W.","W = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">360\u003c/span>\u003cspan class=\"fd\">2·(−3)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 60 ft, L = 360 − 180\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 180 ft.","A = 60 · 180\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= \u003cb>10,800 sq ft\u003c/b>"]},{"level":"challenge","q":"A company's profit is **P(x) = −0.2x² + 36x − 900** dollars when it sells x units. What is the **maximum profit** in dollars?","type":"num","answer":"720","tol":0.01,"placeholder":"dollars","hints":["Find the number of units at the vertex: x = −b/(2a).","x = −36/(2·(−0.2)) = −36/(−0.4) = 90.","The max profit is P(90)."],"solution":["x = −36/(−0.4) = 90 units.","P(90) = −0.2(8100) + 36(90) − 900 = −1620 + 3240 − 900.","**$720**"],"reject":["90","2340","-900"],"qh":"A company's profit is \u003cb>P(x) = −0.2x² + 36x − 900\u003c/b> dollars when it sells x units. What is the \u003cb>maximum profit\u003c/b> in dollars?","hh":["Find the number of units at the vertex: x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">b\u003c/span>\u003cspan class=\"fd\">2a\u003c/span>\u003c/span>.","x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">36\u003c/span>\u003cspan class=\"fd\">2·(−0.2)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −\u003cspan class=\"fr\">\u003cspan class=\"fn\">36\u003c/span>\u003cspan class=\"fd\">−0.4\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 90.","The max profit is P(90)."],"sh":["x = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">36\u003c/span>\u003cspan class=\"fd\">−0.4\u003c/span>\u003c/span> = 90 units.","P(90) = −0.2(8100) + 36(90) − 900\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −1620 + 3240 − 900.","\u003cb>$720\u003c/b>"]}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>");
+const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} } };
+
+// theme: dark unless the viewer picked light
+function applyTheme(t){ if(t==="light") document.documentElement.dataset.theme="light"; else delete document.documentElement.dataset.theme; $("theme").textContent = t==="light" ? "Dark mode" : "Light mode"; }
+applyTheme(store.get("icaTheme"));
+$("theme").onclick = () => { const t = document.documentElement.dataset.theme==="light" ? "dark" : "light"; store.set("icaTheme", t); applyTheme(t); };
+
+$("eyebrow").textContent = DATA.unit + " · " + DATA.lesson + " · Practice";
+$("title").textContent = DATA.title;
+document.title = DATA.lesson + " Practice · " + DATA.title;
+$("howto").innerHTML = md(DATA.howto || "Type fractions like 3/4, square roots like √5 or sqrt(5), exponents like x^2, and ∞ as inf.");
+
+const pools = { core: DATA.problems.filter(p => p.level !== "challenge"), challenge: DATA.problems.filter(p => p.level === "challenge") };
+$("coreCount").textContent = pools.core.length + " problems";
+$("chalCount").textContent = pools.challenge.length + " problems";
+const solvedKey = "icaSolved:" + DATA.lesson;
+const solved = new Set(JSON.parse(store.get(solvedKey) || "[]"));
+let level = "core", order = { core: [], challenge: [] }, pos = { core: 0, challenge: 0 }, cur = null, wrong = 0, hintsShown = 0;
+
+function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function idOf(p){ return DATA.problems.indexOf(p); }
+for (const l of ["core","challenge"]) { const unsolved = pools[l].filter(p => !solved.has(idOf(p))), done = pools[l].filter(p => solved.has(idOf(p))); order[l] = shuffle(unsolved).concat(shuffle(done)); }
+
+function show(){
+  const list = order[level];
+  if (!list.length) { level = level==="core" ? "challenge" : "core"; return show(); }
+  cur = list[pos[level] % list.length]; wrong = 0; hintsShown = 0;
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-pressed", String(t.dataset.level===level)));
+  $("lvl").textContent = level==="core" ? "Core" : "Challenge ★";
+  const n = pools[level].filter(p => solved.has(idOf(p))).length;
+  $("progress").textContent = "Problem " + ((pos[level] % list.length)+1) + " of " + list.length + " · " + n + " solved";
+  $("q").innerHTML = cur.qh || md(cur.q);
+  const isChoice = cur.type === "choice";
+  $("choices").hidden = !isChoice; $("typed").hidden = isChoice;
+  if (isChoice) {
+    $("choices").innerHTML = cur.choices.map((c,i) => { const L = "ABCDEF"[i]; return '<label class="choice"><input type="radio" name="ch" value="'+L+'"><span><b>'+L+'.</b> '+(cur.ch ? cur.ch[i] : md(c))+'</span></label>'; }).join("");
+  } else { $("ans").value = ""; $("ans").placeholder = cur.placeholder || ""; }
+  $("fb").textContent = ""; $("fb").className = "fb"; $("hints").innerHTML = ""; $("sol").hidden = true;
+  updateButtons();
+  const c = $("card"); c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop");
+}
+function updateButtons(){
+  const left = (cur.hints||[]).length - hintsShown;
+  $("hintBtn").textContent = left > 0 ? "Hint (" + left + " left)" : "No more hints";
+  $("hintBtn").disabled = left <= 0;
+  $("solBtn").disabled = !(wrong >= 2 || left <= 0) || !$("sol").hidden;
+  $("solBtn").title = $("solBtn").disabled ? "Unlocks after 2 tries or all the hints" : "";
+}
+function addHint(){
+  if (hintsShown >= (cur.hints||[]).length) return;
+  const h = cur.hints[hintsShown++];
+  $("hints").insertAdjacentHTML("beforeend", '<div class="hint"><span class="n">Hint ' + hintsShown + '</span>' + (cur.hh ? cur.hh[hintsShown - 1] : md(h)) + '</div>');
+  updateButtons();
+}
+function showSol(){
+  $("sol").hidden = false;
+  $("sol").innerHTML = '<span class="n">Worked solution</span><ol>' + cur.solution.map((s, k) => "<li>" + (cur.sh ? cur.sh[k] : md(s)) + "</li>").join("") + "</ol>";
+  updateButtons();
+}
+$("hintBtn").onclick = addHint;
+$("solBtn").onclick = showSol;
+$("nextBtn").onclick = () => { pos[level]++; show(); };
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => { level = t.dataset.level; show(); });
+$("f").addEventListener("submit", e => {
+  e.preventDefault();
+  const typed = cur.type === "choice" ? (document.querySelector('input[name="ch"]:checked')||{}).value : $("ans").value;
+  const r = Checker.check(cur, typed);
+  const fb = $("fb");
+  if (r.empty) { fb.className = "fb bad"; fb.textContent = cur.type==="choice" ? "Pick an answer first." : r.msg; return; }
+  if (r.ok) {
+    solved.add(idOf(cur)); store.set(solvedKey, JSON.stringify([...solved]));
+    fb.className = "fb good"; fb.textContent = "Correct! Press Next problem for another.";
+    $("progress").textContent = $("progress").textContent.replace(/\d+ solved/, pools[level].filter(p => solved.has(idOf(p))).length + " solved");
+    return;
+  }
+  wrong++; fb.className = "fb bad";
+  fb.textContent = r.msg + (wrong >= 2 && $("sol").hidden ? " The worked solution is unlocked." : "");
+  if (wrong === 1 && hintsShown === 0) addHint();
+  updateButtons();
+});
+show();
+</script>
+</body>
+</html>

@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>L11.6 Practice</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Practice page: level tabs, one problem card, hint ladder, worked solution. Dark by default, book navy, maroon, gold and cream. */
+:root{
+  --bg:#000000; --card:#243A66; --ink:#F5E9D7; --muted:#C9BFAE; --line:#3E5787;
+  --crimson:#F2A0AB; --gold:#E5A934; --good:#86DDA6; --bad:#FF9E94; --soft:#2D4677; --on-accent:#1B2D52;
+  --band:#7A1F2D; --on-band:#F5E9D7; --band-eye:#E5A934; --btn:#E5A934; --on-btn:#1B2D52;
+  color-scheme:dark;
+  --display:"Oswald",system-ui,sans-serif; --body:"Source Sans 3",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+:root[data-theme="light"]{
+  --bg:#F5E9D7; --card:#FCFAF5; --ink:#1B1B1B; --muted:#5E564B; --line:#C9BFAE;
+  --crimson:#7A1F2D; --gold:#8A6512; --good:#1E7A46; --bad:#B3261E; --soft:#FAE9C9; --on-accent:#fff;
+  --band:#7A1F2D; --on-band:#F5E9D7; --band-eye:#E5A934; --btn:#7A1F2D; --on-btn:#F5E9D7;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body);
+  padding:20px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:965px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+/* full-screen windows: scale the whole page up so it fills the screen */
+@media (min-width:700px){html{zoom:.85}}@media (min-width:1200px){html{zoom:1.06}}
+@media (min-width:1500px){html{zoom:1.23}}
+@media (min-width:1900px){html{zoom:1.45}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top a{color:var(--muted);font:600 14px var(--body);text-decoration:none}
+.top a:hover{color:var(--ink)}
+.theme{background:transparent;border:1.5px solid var(--line);color:var(--muted);font:600 13px var(--body);padding:6px 10px;border-radius:8px;cursor:pointer}
+.eyebrow{font:700 15px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--crimson)}
+h1{font:700 30px/1.15 var(--display);margin:6px 0 4px;text-wrap:balance}
+header{background:var(--band);color:var(--on-band);border-radius:14px;padding:16px 18px}
+header .eyebrow{color:var(--band-eye)}
+header p{margin:0;color:var(--on-band);opacity:.9}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tab{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.tab b{display:block;font:700 14px/1.2 var(--display)}
+.tab span{font-size:14px;color:var(--muted)}
+.tab[aria-pressed="true"]{border-color:var(--crimson);box-shadow:inset 0 0 0 1px var(--crimson)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.qhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.qhead .lvl{font:700 12px/1.6 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.q{font-size:20px;line-height:1.45}
+.q b{font-family:var(--mono);font-weight:500}
+.choices{display:grid;gap:8px}
+.choice{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer}
+.choice input{margin-top:5px;accent-color:var(--crimson)}
+.choice:has(input:checked){border-color:var(--crimson)}
+label.lab{font-weight:600;font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input.ans{flex:1 1 240px;min-width:0;font:500 18px var(--mono);padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible,.tab:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.btn{font:600 16px var(--display);letter-spacing:.02em;padding:11px 16px;border-radius:10px;border:0;cursor:pointer;background:var(--btn);color:var(--on-btn)}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.ghost:disabled{opacity:.45;cursor:default}
+.fb{min-height:24px;font-weight:700}
+.fb.good{color:var(--good)} .fb.bad{color:var(--bad)}
+.hints{display:flex;flex-direction:column;gap:8px}
+.hint{background:var(--soft);border-left:3px solid var(--gold);border-radius:8px;padding:10px 14px;font-size:16px}
+.hint .n{font:700 12px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:2px}
+.sol{background:var(--soft);border-left:3px solid var(--crimson);border-radius:8px;padding:12px 16px}
+.sol .n{font:700 12px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--crimson)}
+.sol ol{margin:6px 0 0;padding-left:20px}
+.sol li{margin:4px 0}
+.howto{font-size:14px;color:var(--muted)}
+.howto code{font-family:var(--mono);background:var(--soft);padding:1px 5px;border-radius:5px}
+.progress{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:420px){.q{font-size:18px}h1{font-size:24px}}
+@media (prefers-reduced-motion:no-preference){.card.pop{animation:pop .25s ease}@keyframes pop{from{transform:scale(.985)}to{transform:none}}}
+/* mathfmt v1 */
+.fr{display:inline-block;text-indent:0;vertical-align:middle;text-align:center;line-height:1.1;margin:0 .08em;font-size:.94em;white-space:nowrap}
+.fr>.fn,.fr>.fd{display:block;padding:0 .16em}
+.fr>.fn{border-bottom:.07em solid currentColor;padding-bottom:.05em}
+.fr>.fd{padding-top:.06em}
+sup .fr,sub .fr{font-size:.9em;line-height:1}
+.fr .fr{font-size:.92em}
+.rd{display:inline-block;text-indent:0;white-space:nowrap;vertical-align:baseline;line-height:1}
+.rd>.ri{display:inline-block;font-size:.58em;vertical-align:.95em;margin-right:-.5em;line-height:1}
+.rd>svg{display:inline-block;width:.58em;height:1.06em;vertical-align:-.2em;overflow:visible}
+.rd>.rc{display:inline-block;border-top:.07em solid currentColor;padding:.06em .08em 0 .04em;line-height:1;vertical-align:baseline}
+.rd>.rc.e{min-width:.55em}
+.rd.t>svg{height:2.3em;vertical-align:-.95em}
+.rd.t>.ri{vertical-align:2em}
+.rd.t>.rc{vertical-align:middle}
+br.sb+.sq{display:inline-block;width:1.4em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="index.html">← All lessons</a><button class="theme" id="theme" type="button">Light mode</button></div>
+  <header>
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="title"></h1>
+    <p>Work it out on paper, then type your final answer. Stuck? Press <b>Hint</b>. Practice only, nothing here is graded.</p>
+  </header>
+
+  <div class="tabs" role="group" aria-label="Level">
+    <button class="tab" type="button" data-level="core" aria-pressed="true"><b>Core</b><span id="coreCount"></span></button>
+    <button class="tab" type="button" data-level="challenge" aria-pressed="false"><b>Challenge ★</b><span id="chalCount"></span></button>
+  </div>
+
+  <div class="card" id="card">
+    <div class="qhead"><span class="lvl" id="lvl"></span><span class="progress" id="progress"></span></div>
+    <div class="q" id="q"></div>
+    <form id="f" autocomplete="off">
+      <div id="choices" class="choices" hidden></div>
+      <div class="row" id="typed">
+        <label class="lab" for="ans" style="flex-basis:100%">Your final answer</label>
+        <input class="ans" id="ans" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" type="submit">Check</button>
+        <button class="btn ghost" type="button" id="hintBtn">Hint</button>
+        <button class="btn ghost" type="button" id="solBtn">Show solution</button>
+        <button class="btn ghost" type="button" id="nextBtn">Next problem →</button>
+      </div>
+    </form>
+    <div class="fb" id="fb" aria-live="polite"></div>
+    <div class="hints" id="hints"></div>
+    <div class="sol" id="sol" hidden></div>
+  </div>
+
+  <p class="howto" id="howto"></p>
+</div>
+
+<script>// Answer checker shared by every practice page and by the build's validator.
+// check(problem, typedAnswer) -> {ok:boolean, msg?:string}
+(function (root) {
+  const FUNCS = ["sqrt", "cbrt", "abs", "log", "ln", "sin", "cos", "tan", "asin", "acos", "atan", "exp"];
+
+  function clean(s) {
+    return String(s).replace(/[−–—]/g, "-").replace(/×|·/g, "*").replace(/÷/g, "/")
+      .replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/⁴/g, "^4")
+      .replace(/∞/g, "inf").replace(/infinity/gi, "inf");
+  }
+
+  // Turn a typed math string into a JS function of the given variables.
+  function compile(src, vars) {
+    vars = vars || [];
+    let s = clean(src).toLowerCase();
+    s = s.replace(/π/g, "pi").replace(/√\(/g, "sqrt(").replace(/∛\(/g, "cbrt(")
+      .replace(/√([0-9.]+|[a-z])/g, "sqrt($1)").replace(/∛([0-9.]+|[a-z])/g, "cbrt($1)");
+    // tokens
+    const toks = [];
+    const re = /\s*(\d+\.?\d*|\.\d+|[a-z]+|\^|\*\*|[-+*/(),])/y;
+    let i = 0;
+    while (i < s.length) {
+      re.lastIndex = i;
+      const m = re.exec(s);
+      if (!m) throw new Error("bad char " + s[i]);
+      let t = m[1];
+      i = re.lastIndex;
+      if (/^[a-z]+$/.test(t)) {
+        // split runs of letters into known names / single variables
+        let k = 0;
+        while (k < t.length) {
+          const names = FUNCS.concat(["pi", "e"]).concat(vars).sort((a, b) => b.length - a.length);
+          const nm = names.find(n => t.startsWith(n, k));
+          if (!nm) throw new Error("unknown " + t.slice(k));
+          toks.push(nm);
+          k += nm.length;
+        }
+      } else toks.push(t);
+    }
+    // implicit multiplication
+    const out = [];
+    const isVal = t => /^[\d.]/.test(t) || t === ")" || t === "pi" || t === "e" || vars.includes(t);
+    const startsVal = t => /^[\d.]/.test(t) || t === "(" || t === "pi" || t === "e" || vars.includes(t) || FUNCS.includes(t);
+    for (let j = 0; j < toks.length; j++) {
+      const prev = j > 0 ? toks[j - 1] : null;
+      if (j > 0 && isVal(prev) && startsVal(toks[j])) out.push("*");
+      const unary = (toks[j] === "-" || toks[j] === "+") && (prev === null || /^[-+*/(,]$/.test(prev) || prev === "^" || prev === "**");
+      if (unary && toks[j] === "+") continue;
+      if (unary && prev !== "^" && prev !== "**") { out.push("(-1)*"); continue; } // JS forbids -a**b
+      out.push(toks[j]);
+    }
+    const map = { sqrt: "Math.sqrt", cbrt: "Math.cbrt", abs: "Math.abs", log: "Math.log10", ln: "Math.log",
+      sin: "S.sin", cos: "S.cos", tan: "S.tan", asin: "S.asin", acos: "S.acos", atan: "S.atan", exp: "Math.exp",
+      pi: "Math.PI", e: "Math.E", "^": "**" };
+    const js = out.map(t => map[t] || t).join("");
+    if (/\*\*\*|^\*|[+\-*/]$/.test(js)) throw new Error("syntax");
+    // trig in degrees (Unit 12 works in degrees)
+    const S = { sin: d => Math.sin(d * Math.PI / 180), cos: d => Math.cos(d * Math.PI / 180), tan: d => Math.tan(d * Math.PI / 180),
+      asin: v => Math.asin(v) * 180 / Math.PI, acos: v => Math.acos(v) * 180 / Math.PI, atan: v => Math.atan(v) * 180 / Math.PI };
+    const f = new Function("S", ...vars, "return (" + js + ");");
+    return (...args) => f(S, ...args);
+  }
+
+  function num(s) {
+    s = clean(s).replace(/(\d)[x×*]10\^/gi, "$1*10^").replace(/^(-?\d{1,3}(,\d{3})+)(\.\d+)?$/, m => m.replace(/,/g, "")).replace(/^\$/, "");
+    const v = compile(s, [])(); if (typeof v !== "number" || !isFinite(v)) throw new Error("nan"); return v; }
+  function close(a, b, tol) { return Math.abs(a - b) <= (tol != null ? tol : 1e-12 + 1e-6 * Math.abs(b)); }
+
+  function sameNum(a, b, p) { try { return close(num(a), num(b), p.tol); } catch (e) { return false; } }
+
+  function sameExpr(a, b, p) {
+    const vars = p.vars || ["x"];
+    let fa, fb;
+    try { fa = compile(a, vars); fb = compile(b, vars); } catch (e) { return false; }
+    let hits = 0;
+    for (let t = 0; t < 12; t++) {
+      const args = vars.map((_, k) => 0.37 + 0.61 * ((t * 7 + k * 3) % 11) / 3 + k * 0.13);
+      const va = fa(...args), vb = fb(...args);
+      if (!isFinite(vb)) continue;
+      if (!isFinite(va) || !close(va, vb, 1e-7 * Math.max(1, Math.abs(vb)))) return false;
+      hits++;
+    }
+    return hits >= 4;
+  }
+
+  function stripLhs(s, p) {
+    let c = clean(s);
+    if (p.lhs) {
+      const want = clean(p.lhs).toLowerCase();
+      const k = c.indexOf("=");
+      if (k < 0 || c.slice(0, k).toLowerCase() !== want) return null;
+      return c.slice(k + 1);
+    }
+    return c;
+  }
+
+  // split a list like "2, -3" or "x=2, x=-3" or "2±√3"
+  function items(s) {
+    let c = clean(String(s).replace(/\bor\b|\band\b/gi, ",")).replace(/^\{|\}$/g, "").replace(/\b[a-z]=/gi, "");
+    const parts = [];
+    for (const part of c.split(/[,;]/).filter(Boolean)) {
+      if (part.includes("±")) { parts.push(part.replace("±", "+")); parts.push(part.replace("±", "-")); }
+      else parts.push(part);
+    }
+    return parts;
+  }
+
+  function sameList(a, b, p) {
+    const A = items(a), B = items(b);
+    if (A.length !== B.length) return false;
+    const used = new Array(B.length).fill(false);
+    for (const x of A) {
+      const j = B.findIndex((y, k) => !used[k] && sameNum(x, y, p));
+      if (j < 0) return false;
+      used[j] = true;
+    }
+    return true;
+  }
+
+  function parsePoint(s) {
+    const c = clean(s);
+    const m = /^\((.+),(.+)\)$/.exec(c);
+    return m ? [m[1], m[2]] : null;
+  }
+
+  function parseInterval(s) {
+    const c = clean(s).toLowerCase().replace(/∪|\bu\b/g, "U").replace(/\s/g, "");
+    if (c === "allrealnumbers" || c === "(-inf,inf)") return [["(", "-inf", "inf", ")"]];
+    const out = [];
+    for (const part of c.split("U")) {
+      const m = /^([\[(])(.+),(.+)([\])])$/.exec(part);
+      if (!m) return null;
+      out.push([m[1], m[2], m[3], m[4]]);
+    }
+    return out;
+  }
+  function endEq(a, b) {
+    const ia = /^[+-]?inf$/.test(a), ib = /^[+-]?inf$/.test(b);
+    if (ia || ib) return ia && ib && (a[0] === "-") === (b[0] === "-");
+    return sameNum(a, b, {});
+  }
+  function sameInterval(a, b) {
+    const A = parseInterval(a), B = parseInterval(b);
+    if (!A || !B || A.length !== B.length) return false;
+    return A.every((x, k) => x[0] === B[k][0] && x[3] === B[k][3] && endEq(x[1], B[k][1]) && endEq(x[2], B[k][2]));
+  }
+
+  function parseComplex(s) {
+    let c = clean(s).toLowerCase().replace(/i(√\([^)]*\)|√[0-9.]+|sqrt\([^)]*\))/g, "$1i");
+    if (!/i/.test(c)) return [c, "0"];
+    const m = /^(.*?)([+-]?[^+-]*)i$/.exec(c.replace(/^([+-]?[^+-]*)i([+-].+)$/, "$2+$1i").replace(/\+\+/g, "+").replace(/\+-/g, "-"));
+    if (!m) return null;
+    let re = m[1] || "0", im = m[2];
+    if (im === "" || im === "+") im = "1";
+    if (im === "-") im = "-1";
+    im = im.replace(/\*$/, "");
+    return [re, im];
+  }
+  function sameComplex(a, b, p) {
+    const A = parseComplex(a), B = parseComplex(b);
+    return !!(A && B && sameNum(A[0], B[0], p) && sameNum(A[1], B[1], p));
+  }
+
+  function norm(s) { return clean(s).toLowerCase().replace(/[.]$/, ""); }
+
+  // rev4: accept "k = 4" / "f(4) = 34" where the prompt shows "k = ?", money like "$3,759.08", and a trailing ° or %
+  function prepNum(s) {
+    let c = String(s == null ? "" : s).trim();
+    c = c.replace(/^(?:[A-Za-zΔθ][A-Za-z0-9_]{0,3}(?:\([^()=]{0,8}\))?)\s*=\s*(?=\S)/, "");
+    c = c.replace(/^([+\-−]?)\s*\$\s*/, "$1").replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
+    c = c.replace(/\s*(?:°|%|degrees?|dollars?)\s*$/i, "");
+    return c;
+  }
+
+  function check(p, typed) {
+    let t = String(typed || "").trim();
+    if ((p.type || "num") === "num") t = t.replace(/(\d)\s*[xX]\s*10\s*\^/g, "$1*10^");
+    if (!t) return { ok: false, msg: "Type an answer first.", empty: true };
+    if (p.forbid) for (const f of p.forbid) if (clean(t).toLowerCase().includes(clean(f).toLowerCase()))
+      return { ok: false, msg: p.forbidMsg || "Equal, but not in the form asked for. Simplify all the way." };
+    if (p.must) for (const f of p.must) if (!new RegExp(f, "i").test(clean(t)))
+      return { ok: false, msg: p.mustMsg || "Not in the form asked for. Check the directions." };
+    const answers = [p.answer].concat(p.accept || []);
+    const type = p.type || "num";
+    for (const ans of answers) {
+      let ok = false;
+      if (type === "num") ok = sameNum(t, ans, p) || sameNum(prepNum(t), prepNum(ans), p);
+      else if (type === "expr") { const s = stripLhs(t, p); ok = s != null && sameExpr(s, stripLhs(ans, p) ?? ans, p); }
+      else if (type === "list") ok = /no\s*solution|∅/i.test(ans) ? /no\s*solution|∅|none/i.test(t) : sameList(t, ans, p);
+      else if (type === "point") { const A = parsePoint(t), B = parsePoint(ans); ok = !!(A && B && sameNum(A[0], B[0], p) && sameNum(A[1], B[1], p)); }
+      else if (type === "interval") ok = sameInterval(t, ans);
+      else if (type === "complex") ok = sameComplex(t, ans, p) || sameComplex(prepNum(t), prepNum(ans), p);
+      else if (type === "choice") ok = norm(t) === norm(ans);
+      else if (type === "text") ok = norm(t) === norm(ans);
+      if (ok) return { ok: true };
+    }
+    if (type === "point" && !parsePoint(t)) return { ok: false, msg: "Write it as an ordered pair, like (2, −3)." };
+    if (type === "interval" && !parseInterval(t)) return { ok: false, msg: "Use interval notation, like (−∞, 4] or [−2, 5)." };
+    if (type === "expr" && p.lhs && stripLhs(t, p) == null) return { ok: false, msg: "Start your answer with " + p.lhs + " =" };
+    return { ok: false, msg: p.wrongMsg || "Not quite. Try a hint, or check your work one step at a time." };
+  }
+
+  const api = { check, compile, sameExpr, sameNum, sameList, sameInterval, sameComplex };
+  if (typeof module !== "undefined") module.exports = api; else root.Checker = api;
+})(this);
+</script>
+<script>
+const DATA = {"lesson":"L11.6","title":"Solving Exponential Equations Using Logs","howto":"Type a decimal rounded as asked (like 2.161).","problems":[{"level":"core","q":"Solve: **10ˣ = 40** (round to 3 decimal places)","type":"num","answer":"1.602","hints":["Take log (base 10) of both sides.","Power property: log(10ˣ) = x · log(10), and log(10) = 1.","So x is the common log of 40. Use a calculator."],"solution":["log(10ˣ) = log(40)","x · 1 = log(40)","**x = log(40) ≈ 1.602**"],"reject":["4","2.602"],"tol":0.001,"qh":"Solve: \u003cb>10ˣ = 40\u003c/b> (round to 3 decimal places)","hh":["Take log (base 10) of both sides.","Power property: log(10ˣ) = x · log(10), and log(10) = 1.","So x is the common log of 40. Use a calculator."],"sh":["log(10ˣ) = log(40)","x · 1 = log(40)","\u003cb>x = log(40)\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>≈ 1.602\u003c/b>"]},{"level":"core","q":"Solve: **eˣ = 9** (round to 3 decimal places)","type":"num","answer":"2.197","hints":["The base is e, so take **ln** of both sides.","ln(eˣ) = x · ln(e), and ln(e) = 1.","So x is the natural log of 9. Use a calculator."],"solution":["ln(eˣ) = ln(9)","x = ln(9)","**x ≈ 2.197**"],"reject":["0.954","3.310"],"tol":0.001,"qh":"Solve: \u003cb>eˣ = 9\u003c/b> (round to 3 decimal places)","hh":["The base is e, so take \u003cb>ln\u003c/b> of both sides.","ln(eˣ) = x · ln(e), and ln(e) = 1.","So x is the natural log of 9. Use a calculator."],"sh":["ln(eˣ) = ln(9)","x = ln(9)","\u003cb>x ≈ 2.197\u003c/b>"]},{"level":"core","q":"Solve: **2ˣ = 20** (round to 3 decimal places)","type":"num","answer":"4.322","hints":["Take ln of both sides.","Power property: x · ln(2) = ln(20).","Divide both sides by ln(2)."],"solution":["ln(2ˣ) = ln(20)","x · ln(2) = ln(20)","**x = ln(20)/ln(2) ≈ 4.322**"],"reject":["10","1.301"],"tol":0.001,"qh":"Solve: \u003cb>2ˣ = 20\u003c/b> (round to 3 decimal places)","hh":["Take ln of both sides.","Power property: x · ln(2) = ln(20).","Divide both sides by ln(2)."],"sh":["ln(2ˣ) = ln(20)","x · ln(2) = ln(20)","\u003cb>x = \u003cspan class=\"fr\">\u003cspan class=\"fn\">ln(20)\u003c/span>\u003cspan class=\"fd\">ln(2)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>≈ 4.322\u003c/b>"]},{"level":"core","q":"Solve: **3 · 4ˣ = 60** (round to 3 decimal places)","type":"num","answer":"2.161","hints":["Isolate the exponential first: divide both sides by 3.","4ˣ = 20. Now take ln of both sides.","x · ln(4) = ln(20)."],"solution":["4ˣ = 20","x · ln(4) = ln(20)","**x = ln(20)/ln(4) ≈ 2.161**"],"reject":["2.953","5"],"tol":0.001,"qh":"Solve: \u003cb>3 · 4ˣ = 60\u003c/b> (round to 3 decimal places)","hh":["Isolate the exponential first: divide both sides by 3.","4ˣ = 20. Now take ln of both sides.","x · ln(4) = ln(20)."],"sh":["4ˣ = 20","x · ln(4) = ln(20)","\u003cb>x = \u003cspan class=\"fr\">\u003cspan class=\"fn\">ln(20)\u003c/span>\u003cspan class=\"fd\">ln(4)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>≈ 2.161\u003c/b>"]},{"level":"core","q":"Solve: **e^(0.03t) = 4** (round to 3 decimal places)","type":"num","answer":"46.210","hints":["Take ln of both sides.","ln(e^(0.03t)) = 0.03t.","0.03t = ln(4). Divide by 0.03."],"solution":["0.03t = ln(4)","t = ln(4)/0.03","**t ≈ 46.210**"],"reject":["133.333","0.042"],"tol":0.001,"qh":"Solve: \u003cb>e\u003csup>0.03t\u003c/sup> = 4\u003c/b> (round to 3 decimal places)","hh":["Take ln of both sides.","ln(e\u003csup>0.03t\u003c/sup>) = 0.03t.","0.03t = ln(4). Divide by 0.03."],"sh":["0.03t = ln(4)","t = \u003cspan class=\"fr\">\u003cspan class=\"fn\">ln(4)\u003c/span>\u003cspan class=\"fd\">0.03\u003c/span>\u003c/span>","\u003cb>t ≈ 46.210\u003c/b>"]},{"level":"core","q":"Solve: **4 · 3^(x + 2) = 108**","type":"num","answer":"1","hints":["Isolate the exponential first: divide both sides by 4.","3^(x + 2) = 27. Try same base first: write 27 as a power of 3.","27 = 3³, so set the exponents equal: x + 2 = 3."],"solution":["3^(x + 2) = 27","27 = 3³, so x + 2 = 3","**x = 1**"],"reject":["3","27","5"],"qh":"Solve: \u003cb>4 · 3\u003csup>x + 2\u003c/sup> = 108\u003c/b>","hh":["Isolate the exponential first: divide both sides by 4.","3\u003csup>x + 2\u003c/sup> = 27. Try same base first: write 27 as a power of 3.","27 = 3³, so set the exponents equal: x + 2 = 3."],"sh":["3\u003csup>x + 2\u003c/sup> = 27","27 = 3³, so x + 2 = 3","\u003cb>x = 1\u003c/b>"]},{"level":"challenge","q":"Solve: **5ˣ = 0.4** (round to 3 decimal places)","type":"num","answer":"-0.569","hints":["Take ln of both sides.","x · ln(5) = ln(0.4).","ln(0.4) is negative, so x is negative."],"solution":["x · ln(5) = ln(0.4)","x = ln(0.4)/ln(5)","**x ≈ −0.569**"],"reject":["0.569","0.08"],"tol":0.001,"qh":"Solve: \u003cb>5ˣ = 0.4\u003c/b> (round to 3 decimal places)","hh":["Take ln of both sides.","x · ln(5) = ln(0.4).","ln(0.4) is negative, so x is negative."],"sh":["x · ln(5) = ln(0.4)","x = \u003cspan class=\"fr\">\u003cspan class=\"fn\">ln(0.4)\u003c/span>\u003cspan class=\"fd\">ln(5)\u003c/span>\u003c/span>","\u003cb>x ≈ −0.569\u003c/b>"]},{"level":"challenge","q":"Solve: **4 · 3^(2x) = 100** (round to 3 decimal places)","type":"num","answer":"1.465","hints":["Isolate: divide both sides by 4.","3^(2x) = 25. Take ln: 2x · ln(3) = ln(25).","Divide by 2 ln(3)."],"solution":["3^(2x) = 25","2x · ln(3) = ln(25)","**x = ln(25)/(2 ln(3)) ≈ 1.465**"],"reject":["2.930","2.096"],"tol":0.001,"qh":"Solve: \u003cb>4 · 3\u003csup>2x\u003c/sup> = 100\u003c/b> (round to 3 decimal places)","hh":["Isolate: divide both sides by 4.","3\u003csup>2x\u003c/sup> = 25. Take ln: 2x · ln(3) = ln(25).","Divide by 2 ln(3)."],"sh":["3\u003csup>2x\u003c/sup> = 25","2x · ln(3) = ln(25)","\u003cb>x = \u003cspan class=\"fr\">\u003cspan class=\"fn\">ln(25)\u003c/span>\u003cspan class=\"fd\">2 ln(3)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>≈ 1.465\u003c/b>"]},{"level":"challenge","q":"Solve: **50e^(−0.2t) = 10** (round to 3 decimal places)","type":"num","answer":"8.047","hints":["Isolate: divide both sides by 50.","e^(−0.2t) = 0.2. Take ln: −0.2t = ln(0.2).","Divide by −0.2. Watch the signs."],"solution":["e^(−0.2t) = 0.2","−0.2t = ln(0.2)","**t = ln(0.2)/(−0.2) ≈ 8.047**"],"reject":["-8.047","1.609"],"tol":0.001,"qh":"Solve: \u003cb>50e\u003csup>−0.2t\u003c/sup> = 10\u003c/b> (round to 3 decimal places)","hh":["Isolate: divide both sides by 50.","e\u003csup>−0.2t\u003c/sup> = 0.2. Take ln: −0.2t = ln(0.2).","Divide by −0.2. Watch the signs."],"sh":["e\u003csup>−0.2t\u003c/sup> = 0.2","−0.2t = ln(0.2)","\u003cb>t = \u003cspan class=\"fr\">\u003cspan class=\"fn\">ln(0.2)\u003c/span>\u003cspan class=\"fd\">−0.2\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>≈ 8.047\u003c/b>"]},{"level":"challenge","q":"Solve: **5 · 2ˣ + 7 = 97** (round to 3 decimal places)","type":"num","answer":"4.170","hints":["Isolate the exponential: subtract 7, then divide by 5.","2ˣ = 18. Take ln of both sides.","x · ln(2) = ln(18). Divide by ln(2)."],"solution":["5 · 2ˣ = 90 → 2ˣ = 18","x · ln(2) = ln(18)","**x = ln(18)/ln(2) ≈ 4.170**"],"reject":["9","1.255","4.379"],"tol":0.001,"qh":"Solve: \u003cb>5 · 2ˣ + 7 = 97\u003c/b> (round to 3 decimal places)","hh":["Isolate the exponential: subtract 7, then divide by 5.","2ˣ = 18. Take ln of both sides.","x · ln(2) = ln(18). Divide by ln(2)."],"sh":["5 · 2ˣ = 90\u003cbr class=\"sb\">2ˣ = 18","x · ln(2) = ln(18)","\u003cb>x = \u003cspan class=\"fr\">\u003cspan class=\"fn\">ln(18)\u003c/span>\u003cspan class=\"fd\">ln(2)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>≈ 4.170\u003c/b>"]},{"level":"challenge","q":"A town's population is modeled by **P = 800e^(0.025t)**, where t is in years. After how many years does it reach **2000**? (Round to 2 decimal places.)","type":"num","answer":"36.65","hints":["Set P = 2000 and isolate the exponential.","e^(0.025t) = 2000/800 = 2.5.","Take ln: 0.025t = ln(2.5)."],"solution":["800e^(0.025t) = 2000 → e^(0.025t) = 2.5","0.025t = ln(2.5)","**t ≈ 36.65 years**"],"reject":["60","0.04","100"],"tol":0.01,"qh":"A town's population is modeled by \u003cb>P = 800e\u003csup>0.025t\u003c/sup>\u003c/b>, where t is in years. After how many years does it reach \u003cb>2000\u003c/b>? (Round to 2 decimal places.)","hh":["Set P = 2000 and isolate the exponential.","e\u003csup>0.025t\u003c/sup> = \u003cspan class=\"fr\">\u003cspan class=\"fn\">2000\u003c/span>\u003cspan class=\"fd\">800\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 2.5.","Take ln: 0.025t = ln(2.5)."],"sh":["800e\u003csup>0.025t\u003c/sup> = 2000\u003cbr class=\"sb\">e\u003csup>0.025t\u003c/sup> = 2.5","0.025t = ln(2.5)","\u003cb>t ≈ 36.65 years\u003c/b>"]},{"level":"challenge","q":"An account balance is modeled by **A = 1000(1.05)ᵗ**, where t is in years. After how many years is the balance **$1500**? (Round to 2 decimal places.)","type":"num","answer":"8.31","hints":["Divide both sides by 1000.","1.05ᵗ = 1.5. Take ln of both sides.","t · ln(1.05) = ln(1.5)."],"solution":["1.05ᵗ = 1.5","t · ln(1.05) = ln(1.5)","**t = ln(1.5)/ln(1.05) ≈ 8.31 years**"],"reject":["10","0.41"],"tol":0.01,"qh":"An account balance is modeled by \u003cb>A = 1000(1.05)ᵗ\u003c/b>, where t is in years. After how many years is the balance \u003cb>$1500\u003c/b>? (Round to 2 decimal places.)","hh":["Divide both sides by 1000.","1.05ᵗ = 1.5. Take ln of both sides.","t · ln(1.05) = ln(1.5)."],"sh":["1.05ᵗ = 1.5","t · ln(1.05) = ln(1.5)","\u003cb>t = \u003cspan class=\"fr\">\u003cspan class=\"fn\">ln(1.5)\u003c/span>\u003cspan class=\"fd\">ln(1.05)\u003c/span>\u003c/span> ≈ 8.31 years\u003c/b>"]}],"unit":"Unit 11"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>");
+const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} } };
+
+// theme: dark unless the viewer picked light
+function applyTheme(t){ if(t==="light") document.documentElement.dataset.theme="light"; else delete document.documentElement.dataset.theme; $("theme").textContent = t==="light" ? "Dark mode" : "Light mode"; }
+applyTheme(store.get("icaTheme"));
+$("theme").onclick = () => { const t = document.documentElement.dataset.theme==="light" ? "dark" : "light"; store.set("icaTheme", t); applyTheme(t); };
+
+$("eyebrow").textContent = DATA.unit + " · " + DATA.lesson + " · Practice";
+$("title").textContent = DATA.title;
+document.title = DATA.lesson + " Practice · " + DATA.title;
+$("howto").innerHTML = md(DATA.howto || "Type fractions like 3/4, square roots like √5 or sqrt(5), exponents like x^2, and ∞ as inf.");
+
+const pools = { core: DATA.problems.filter(p => p.level !== "challenge"), challenge: DATA.problems.filter(p => p.level === "challenge") };
+$("coreCount").textContent = pools.core.length + " problems";
+$("chalCount").textContent = pools.challenge.length + " problems";
+const solvedKey = "icaSolved:" + DATA.lesson;
+const solved = new Set(JSON.parse(store.get(solvedKey) || "[]"));
+let level = "core", order = { core: [], challenge: [] }, pos = { core: 0, challenge: 0 }, cur = null, wrong = 0, hintsShown = 0;
+
+function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function idOf(p){ return DATA.problems.indexOf(p); }
+for (const l of ["core","challenge"]) { const unsolved = pools[l].filter(p => !solved.has(idOf(p))), done = pools[l].filter(p => solved.has(idOf(p))); order[l] = shuffle(unsolved).concat(shuffle(done)); }
+
+function show(){
+  const list = order[level];
+  if (!list.length) { level = level==="core" ? "challenge" : "core"; return show(); }
+  cur = list[pos[level] % list.length]; wrong = 0; hintsShown = 0;
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-pressed", String(t.dataset.level===level)));
+  $("lvl").textContent = level==="core" ? "Core" : "Challenge ★";
+  const n = pools[level].filter(p => solved.has(idOf(p))).length;
+  $("progress").textContent = "Problem " + ((pos[level] % list.length)+1) + " of " + list.length + " · " + n + " solved";
+  $("q").innerHTML = cur.qh || md(cur.q);
+  const isChoice = cur.type === "choice";
+  $("choices").hidden = !isChoice; $("typed").hidden = isChoice;
+  if (isChoice) {
+    $("choices").innerHTML = cur.choices.map((c,i) => { const L = "ABCDEF"[i]; return '<label class="choice"><input type="radio" name="ch" value="'+L+'"><span><b>'+L+'.</b> '+(cur.ch ? cur.ch[i] : md(c))+'</span></label>'; }).join("");
+  } else { $("ans").value = ""; $("ans").placeholder = cur.placeholder || ""; }
+  $("fb").textContent = ""; $("fb").className = "fb"; $("hints").innerHTML = ""; $("sol").hidden = true;
+  updateButtons();
+  const c = $("card"); c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop");
+}
+function updateButtons(){
+  const left = (cur.hints||[]).length - hintsShown;
+  $("hintBtn").textContent = left > 0 ? "Hint (" + left + " left)" : "No more hints";
+  $("hintBtn").disabled = left <= 0;
+  $("solBtn").disabled = !(wrong >= 2 || left <= 0) || !$("sol").hidden;
+  $("solBtn").title = $("solBtn").disabled ? "Unlocks after 2 tries or all the hints" : "";
+}
+function addHint(){
+  if (hintsShown >= (cur.hints||[]).length) return;
+  const h = cur.hints[hintsShown++];
+  $("hints").insertAdjacentHTML("beforeend", '<div class="hint"><span class="n">Hint ' + hintsShown + '</span>' + (cur.hh ? cur.hh[hintsShown - 1] : md(h)) + '</div>');
+  updateButtons();
+}
+function showSol(){
+  $("sol").hidden = false;
+  $("sol").innerHTML = '<span class="n">Worked solution</span><ol>' + cur.solution.map((s, k) => "<li>" + (cur.sh ? cur.sh[k] : md(s)) + "</li>").join("") + "</ol>";
+  updateButtons();
+}
+$("hintBtn").onclick = addHint;
+$("solBtn").onclick = showSol;
+$("nextBtn").onclick = () => { pos[level]++; show(); };
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => { level = t.dataset.level; show(); });
+$("f").addEventListener("submit", e => {
+  e.preventDefault();
+  const typed = cur.type === "choice" ? (document.querySelector('input[name="ch"]:checked')||{}).value : $("ans").value;
+  const r = Checker.check(cur, typed);
+  const fb = $("fb");
+  if (r.empty) { fb.className = "fb bad"; fb.textContent = cur.type==="choice" ? "Pick an answer first." : r.msg; return; }
+  if (r.ok) {
+    solved.add(idOf(cur)); store.set(solvedKey, JSON.stringify([...solved]));
+    fb.className = "fb good"; fb.textContent = "Correct! Press Next problem for another.";
+    $("progress").textContent = $("progress").textContent.replace(/\d+ solved/, pools[level].filter(p => solved.has(idOf(p))).length + " solved");
+    return;
+  }
+  wrong++; fb.className = "fb bad";
+  fb.textContent = r.msg + (wrong >= 2 && $("sol").hidden ? " The worked solution is unlocked." : "");
+  if (wrong === 1 && hintsShown === 0) addHint();
+  updateButtons();
+});
+show();
+</script>
+</body>
+</html>

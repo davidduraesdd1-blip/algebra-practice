@@ -93,7 +93,7 @@ br.sb+.sq{display:inline-block;width:1.4em}
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a href="index.html">← All lessons</a><button class="theme" id="theme" type="button">Light mode</button></div>
+  <div class="top"><a href="index.html" id="all" style="visibility:hidden">← All lessons</a><button class="theme" id="theme" type="button">Light mode</button></div>
   <header>
     <div class="eyebrow" id="eyebrow"></div>
     <h1 id="title"></h1>
@@ -137,6 +137,7 @@ br.sb+.sq{display:inline-block;width:1.4em}
   function clean(s) {
     return String(s).replace(/[−–—]/g, "-").replace(/×|·/g, "*").replace(/÷/g, "/")
       .replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/⁴/g, "^4")
+      .replace(/[⁵⁶⁷⁸⁹]/g, c => "^" + (5 + "⁵⁶⁷⁸⁹".indexOf(c)))
       .replace(/∞/g, "inf").replace(/infinity/gi, "inf");
   }
 
@@ -303,8 +304,50 @@ br.sb+.sq{display:inline-block;width:1.4em}
     return c;
   }
 
+  // Dec 26: what a student may type around the answer. Each step runs only on an item that has the field in its data.
+  function tidy(p, t) {
+    const bare = s => s.replace(/\s+/g, "").toLowerCase();
+    if (p.brackets) t = t.replace(/\[/g, "(").replace(/\]/g, ")");
+    if (p.cubeSign) t = t.replace(/³\s*√/g, "∛");
+    if (p.units) t = t.replace(new RegExp("\\s*\\b(?:" + p.units.join("|") + ")\\s*\\.?$", "i"), "").replace(new RegExp("([0-9)])(?:" + p.units.join("|") + ")$", "i"), "$1");
+    if (p.excluded) t = t.replace(/\bx\s*≠/gi, " ");
+    if (p.only) t = t.replace(/\s+only\s*\.?$/i, "");
+    if (p.listHelp) t = t.replace(/^\s*both\b/i, "").replace(/&/g, ",");
+    if (p.tail) t = t.replace(/\s*,?\s*(?:for\s+)?x\s*(?:≥|>=)\s*0\s*$/i, "");
+    if (p.names) { const k = t.indexOf("="); if (k > 0 && p.names.some(n => bare(n) === bare(t.slice(0, k)))) t = t.slice(k + 1); }
+    if (p.oneFraction) { const m = /^\(([^()]+)\)\/(\d+)$/.exec(clean(t)), c = m && parseComplex(m[1]); if (c) t = c[0] + "/" + m[2] + (/^[+-]/.test(c[1]) ? "" : "+") + c[1] + "/" + m[2] + "i"; }
+    return t.trim();
+  }
+
+  // true when a radical in the typed answer still holds a square (or cube) factor or a fraction, or stands in a denominator
+  function unsimplified(s) {
+    const c = clean(s).toLowerCase().replace(/sqrt/g, "√").replace(/cbrt/g, "∛");
+    if (/\/[√∛]/.test(c) || /\/\([^()]*[√∛]/.test(c)) return true;
+    const re = /([√∛])(?:\(((?:[^()]|\([^()]*\))*)\)|(\d+))/g; let m;
+    while ((m = re.exec(c))) {
+      const n = m[1] === "√" ? 2 : 3, arg = m[2] != null ? m[2] : m[3];
+      if (arg.includes("/")) return true;
+      const pow = {}; let k = 1;
+      for (const x of arg.matchAll(/(\d+|[a-z])(?:\^\(?(\d+)\)?)?/g)) { const e = +(x[2] || 1); if (/\d/.test(x[1])) k *= Math.pow(+x[1], e); else pow[x[1]] = (pow[x[1]] || 0) + e; }
+      if (Object.values(pow).some(e => e >= n)) return true;
+      for (let f = 2; Math.pow(f, n) <= k; f++) if (k % Math.pow(f, n) === 0) return true;
+    }
+    return false;
+  }
+  const MORE = "This can be simplified more.";
+
+  // a wrong answer that is only written in a way the page cannot read gets a message that helps
+  function howToWrite(p, t) {
+    const c = clean(t).toLowerCase(), ans = clean(p.answer);
+    if (/(?:sqrt|cbrt)[0-9a-z]/.test(c) || (/[√∛]\([^()]*[a-z]/.test(ans) && /[√∛]\d+[a-z]/.test(c))) return "Put the radicand in parentheses.";
+    if (p.simplest && /\^\d+\s+\d/.test(t)) return "Write the number in front of the variable.";
+    if (p.listHelp && (/^\(.*,.*\)$/.test(c) || (!/[,;]/.test(c) && (c.match(/=/g) || []).length > 1))) return "Separate the answers with a comma, no parentheses.";
+    if (p.exact && /^-?\d*\.\d+$/.test(c) && Math.abs(+c - num(ans)) < 0.005) return "Give the exact fraction.";
+    return "";
+  }
+
   function check(p, typed) {
-    let t = String(typed || "").trim();
+    let t = tidy(p, String(typed || "").trim());
     if ((p.type || "num") === "num") t = t.replace(/(\d)\s*[xX]\s*10\s*\^/g, "$1*10^");
     if (!t) return { ok: false, msg: "Type an answer first.", empty: true };
     if (p.forbid) for (const f of p.forbid) if (clean(t).toLowerCase().includes(clean(f).toLowerCase()))
@@ -323,8 +366,11 @@ br.sb+.sq{display:inline-block;width:1.4em}
       else if (type === "complex") ok = sameComplex(t, ans, p) || sameComplex(prepNum(t), prepNum(ans), p);
       else if (type === "choice") ok = norm(t) === norm(ans);
       else if (type === "text") ok = norm(t) === norm(ans);
+      if (ok && ((p.simplest && unsimplified(t)) || (p.more || []).some(f => new RegExp(f, "i").test(clean(t))))) return { ok: false, msg: MORE };
       if (ok) return { ok: true };
     }
+    const how = howToWrite(p, t);
+    if (how) return { ok: false, msg: how };
     if (type === "point" && !parsePoint(t)) return { ok: false, msg: "Write it as an ordered pair, like (2, −3)." };
     if (type === "interval" && !parseInterval(t)) return { ok: false, msg: "Use interval notation, like (−∞, 4] or [−2, 5)." };
     if (type === "expr" && p.lhs && stripLhs(t, p) == null) return { ok: false, msg: "Start your answer with " + p.lhs + " =" };
@@ -341,6 +387,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>");
 const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} } };
+
+// the lesson list exists only on the shared site; the copy in a unit's Practice folder (Lx.y_Practice.html) has none
+if (/^https?:$/.test(location.protocol) && !/_Practice\.html$/.test(location.pathname)) $("all").style.visibility = "visible";
 
 // theme: dark unless the viewer picked light
 function applyTheme(t){ if(t==="light") document.documentElement.dataset.theme="light"; else delete document.documentElement.dataset.theme; $("theme").textContent = t==="light" ? "Dark mode" : "Light mode"; }
@@ -375,7 +424,7 @@ function show(){
   const isChoice = cur.type === "choice";
   $("choices").hidden = !isChoice; $("typed").hidden = isChoice;
   if (isChoice) {
-    $("choices").innerHTML = cur.choices.map((c,i) => { const L = "ABCDEF"[i]; return '<label class="choice"><input type="radio" name="ch" value="'+L+'"><span><b>'+L+'.</b> '+(cur.ch ? cur.ch[i] : md(c))+'</span></label>'; }).join("");
+    $("choices").innerHTML = cur.choices.map((c,i) => { const L = "ABCDEF"[i]; return '<label class="choice"><input type="radio" name="ch" value="'+L+'"><span>'+(cur.ch ? cur.ch[i] : md(c))+'</span></label>'; }).join("");
   } else { $("ans").value = ""; $("ans").placeholder = cur.placeholder || ""; }
   $("fb").textContent = ""; $("fb").className = "fb"; $("hints").innerHTML = ""; $("sol").hidden = true;
   updateButtons();

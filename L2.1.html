@@ -161,16 +161,60 @@ button.ghost:disabled{opacity:.45;cursor:default}
       if (j > 0 && isVal(prev) && startsVal(toks[j])) out.push("*");
       const unary = (toks[j] === "-" || toks[j] === "+") && (prev === null || /^[-+*/(,]$/.test(prev) || prev === "^" || prev === "**");
       if (unary && toks[j] === "+") continue;
-      if (unary && prev !== "^" && prev !== "**") { out.push("(-1)*"); continue; } // JS forbids -a**b
+      if (unary && prev !== "^" && prev !== "**") { // JS forbids -a**b; after "/" the sign goes with the divisor
+        let b = j - 1; while (b >= 0 && /^[-+]$/.test(toks[b])) b--;
+        out.push(toks[b] === "/" ? "(-1)/" : "(-1)*"); continue;
+      }
       out.push(toks[j]);
     }
     const map = { sqrt: "Math.sqrt", cbrt: "Math.cbrt", abs: "Math.abs", log: "Math.log10", ln: "Math.log",
       sin: "S.sin", cos: "S.cos", tan: "S.tan", asin: "S.asin", acos: "S.acos", atan: "S.atan", exp: "Math.exp",
       pi: "Math.PI", e: "Math.E", "^": "**" };
-    const js = out.map(t => map[t] || t).join("");
+    // An exponent typed in numbers is read as the exact fraction it is, in whole numbers, nothing rounded. In lowest terms, over an odd
+    // bottom a negative base has a real power: 1 when the top is even, -1 when it is odd. Over an even bottom it has none: 0.
+    // null: a letter, root or function is in the exponent, so there is no typed fraction to read.
+    const oddRoot = js => {
+      let i = 0; const no = () => { throw 0; };
+      const eat = c => js.startsWith(c, i) && (i += c.length, true);
+      const atom = () => {
+        if (eat("-")) { const v = atom(); return [-v[0], v[1]]; }
+        if (eat("(")) { const v = sum(); return eat(")") ? v : no(); }
+        if (eat("S.pow(")) {
+          let v = sum(); eat(",") || no(); const e = sum(), n = e[1] && e[0] / e[1];
+          if (!/^,(-?[01]|null)\)/.test(js.slice(i, i + 6)) || n * e[1] !== e[0] || n > 999n || n < -999n) no();
+          i = js.indexOf(")", i) + 1; if (n < 0n) v = v[0] ? [v[1], v[0]] : no();
+          return [v[0] ** (n < 0n ? -n : n), v[1] ** (n < 0n ? -n : n)];
+        }
+        const re = /(\d*)\.?(\d*)/y; re.lastIndex = i; const m = re.exec(js);
+        if (!(m[1] + m[2])) no();
+        i = re.lastIndex; return [BigInt(m[1] + m[2]), 10n ** BigInt(m[2].length)];
+      };
+      const prod = () => { let v = atom(); for (;;) {
+        if (eat("*")) { const w = atom(); v = [v[0] * w[0], v[1] * w[1]]; }
+        else if (eat("/")) { const w = atom(); v = w[0] ? [v[0] * w[1], v[1] * w[0]] : no(); }
+        else return v; } };
+      const sum = () => { let v = prod(); for (;;) {
+        const g = eat("+") ? 1n : eat("-") ? -1n : 0n; if (!g) return v;
+        const w = prod(); v = [v[0] * w[1] + g * w[0] * v[1], v[1] * w[1]]; } };
+      const twos = x => (x & -x).toString(2).length; // how many times 2 goes into x, plus 1
+      try { const v = sum(); if (i < js.length) return null; if (!v[0]) return 1;
+        const a = twos(v[0]), b = twos(v[1]); return a > b ? 1 : a < b ? 0 : -1; } catch (e) { return null; }
+    };
+    const fn = t => /^(Math|S)\.[a-z0-9]+$/.test(t);
+    const pw = ks => { for (let k; (k = ks.lastIndexOf("**")) >= 0;) { // right to left: base^exponent becomes S.pow(base,exponent)
+      let a = k - 1, b = k + 1, d = 1;
+      if (ks[a] === ")") { while (d && --a >= 0) d += ks[a] === ")" ? 1 : ks[a] === "(" ? -1 : 0; if (a > 0 && fn(ks[a - 1])) a--; }
+      while (ks[b] === "-" || ks[b] === "(-1)*") b++;
+      if (fn(ks[b])) b++;
+      if (ks[b] === "(") { d = 1; while (d && ++b < ks.length) d += ks[b] === "(" ? 1 : ks[b] === ")" ? -1 : 0; }
+      if (a < 0 || b >= ks.length) throw new Error("syntax");
+      ks.splice(a, b - a + 1, "S.pow(" + pw(ks.slice(a, k)) + "," + (d = ks.slice(k + 1, b + 1).join("")) + "," + oddRoot(d) + ")");
+    } return ks.join(""); };
+    const js = pw(out.map(t => map[t] || t));
     if (/\*\*\*|^\*|[+\-*/]$/.test(js)) throw new Error("syntax");
     // trig in degrees (Unit 12 works in degrees)
-    const S = { sin: d => Math.sin(d * Math.PI / 180), cos: d => Math.cos(d * Math.PI / 180), tan: d => Math.tan(d * Math.PI / 180),
+    const S = { pow: (b, e, r) => b < 0 && r !== null ? (r ? r * Math.pow(-b, e) : NaN) : Math.pow(b, e), // (-8)^(2/3) = 4; r is from oddRoot
+      sin: d => Math.sin(d * Math.PI / 180), cos: d => Math.cos(d * Math.PI / 180), tan: d => Math.tan(d * Math.PI / 180),
       asin: v => Math.asin(v) * 180 / Math.PI, acos: v => Math.acos(v) * 180 / Math.PI, atan: v => Math.atan(v) * 180 / Math.PI };
     const f = new Function("S", ...vars, "return (" + js + ");");
     return (...args) => f(S, ...args);
@@ -195,7 +239,15 @@ button.ghost:disabled{opacity:.45;cursor:default}
       if (!isFinite(va) || !close(va, vb, 1e-7 * Math.max(1, Math.abs(vb)))) return false;
       hits++;
     }
-    return hits >= 4;
+    if (hits < 4) return false;
+    if (/[>≥]\s*0|assume[^.]*positive/i.test(p.q)) return true;
+    for (let t = 0; t < 12; t++) {
+      const args = vars.map((_, k) => ((t >> k) % 2 ? 1 : -1) * (0.37 + 0.61 * ((t * 7 + k * 3) % 11) / 3 + k * 0.13));
+      const va = fa(...args), vb = fb(...args);
+      if (!isFinite(vb)) continue;
+      if (!isFinite(va) || !close(va, vb, 1e-7 * Math.max(1, Math.abs(vb)))) return false;
+    }
+    return true;
   }
 
   function stripLhs(s, p) {
@@ -257,7 +309,12 @@ button.ghost:disabled{opacity:.45;cursor:default}
   function sameInterval(a, b) {
     const A = parseInterval(a), B = parseInterval(b);
     if (!A || !B || A.length !== B.length) return false;
-    return A.every((x, k) => x[0] === B[k][0] && x[3] === B[k][3] && endEq(x[1], B[k][1]) && endEq(x[2], B[k][2]));
+    const left = B.slice(); // a union is a set, so its pieces may come in any order
+    return A.every(x => {
+      const k = left.findIndex(y => x[0] === y[0] && x[3] === y[3] && endEq(x[1], y[1]) && endEq(x[2], y[2]));
+      if (k < 0) return false;
+      left.splice(k, 1); return true;
+    });
   }
 
   function parseComplex(s) {
@@ -291,9 +348,10 @@ button.ghost:disabled{opacity:.45;cursor:default}
     let t = String(typed || "").trim();
     if ((p.type || "num") === "num") t = t.replace(/(\d)\s*[xX]\s*10\s*\^/g, "$1*10^");
     if (!t) return { ok: false, msg: "Type an answer first.", empty: true };
-    if (p.forbid) for (const f of p.forbid) if (clean(t).toLowerCase().includes(clean(f).toLowerCase()))
+    const noStar = clean(t).replace(/([^*])\*(?=[(a-z√∛])/gi, "$1"); // (x+2)*(x+5) is the same form as (x+2)(x+5)
+    if (p.forbid) for (const f of p.forbid) if ([clean(t), noStar].some(s => s.toLowerCase().includes(clean(f).toLowerCase())))
       return { ok: false, msg: p.forbidMsg || "Equal, but not in the form asked for. Simplify all the way." };
-    if (p.must) for (const f of p.must) if (!new RegExp(f, "i").test(clean(t)))
+    if (p.must) for (const f of p.must) if (![clean(t), noStar].some(s => new RegExp(f, "i").test(s)))
       return { ok: false, msg: p.mustMsg || "Not in the form asked for. Check the directions." };
     const answers = [p.answer].concat(p.accept || []);
     const type = p.type || "num";
@@ -301,12 +359,18 @@ button.ghost:disabled{opacity:.45;cursor:default}
       let ok = false;
       if (type === "num") ok = sameNum(t, ans, p) || sameNum(prepNum(t), prepNum(ans), p);
       else if (type === "expr") { const s = stripLhs(t, p); ok = s != null && sameExpr(s, stripLhs(ans, p) ?? ans, p); }
-      else if (type === "list") ok = /no\s*solution|∅/i.test(ans) ? /no\s*solution|∅|none/i.test(t) : sameList(t, ans, p);
+      else if (type === "list") ok = /no\s*solution|∅/i.test(ans) ? /^(there(is|are)|it?has|xhas)?(no(real)?solutions?(exists?)?|none|∅|(the)?emptyset|\{\})(\(∅\))?[.!]?$/i.test(t.replace(/\s+/g, "")) : sameList(t, ans, p);
       else if (type === "point") { const A = parsePoint(t), B = parsePoint(ans); ok = !!(A && B && sameNum(A[0], B[0], p) && sameNum(A[1], B[1], p)); }
       else if (type === "interval") ok = sameInterval(t, ans);
       else if (type === "complex") ok = sameComplex(t, ans, p) || sameComplex(prepNum(t), prepNum(ans), p);
       else if (type === "choice") ok = norm(t) === norm(ans);
       else if (type === "text") ok = norm(t) === norm(ans);
+      if (ok && p.reduced) { // signs and parentheses aside, it must be whole/whole, exactly equal to the key, in lowest terms
+        const F = s => /^(\d+)\/(\d+)$/.exec(clean(prepNum(s)).replace(/[-+()]/g, "")), m = F(t), k = F(ans);
+        if (!m) return { ok: false, msg: "Write the exact answer as one reduced fraction." };
+        if (BigInt(m[1]) * BigInt(k[2]) !== BigInt(m[2]) * BigInt(k[1])) continue; // a rounded decimal typed as a fraction
+        if (BigInt(m[1]) !== BigInt(k[1])) return { ok: false, msg: "Equal, but reduce the fraction." };
+      }
       if (ok) return { ok: true };
     }
     if (type === "point" && !parsePoint(t)) return { ok: false, msg: "Write it as an ordered pair, like (2, −3)." };
@@ -320,7 +384,7 @@ button.ghost:disabled{opacity:.45;cursor:default}
 })(this);
 </script>
 <script>
-const DATA = {"lesson":"L2.1","title":"Functions, Notation, Domain & Range","problems":[{"level":"core","q":"Is the set of pairs **{(1, 4), (2, 7), (1, −3), (5, 0)}** a function?","type":"choice","answer":"C","choices":["Yes, every output is different","No, the input 2 has two outputs, 7 and −3","No, the input 1 has two outputs, 4 and −3","Yes, a repeated input is fine if its outputs differ"],"hints":["A function gives each input exactly ONE output.","Look at the first numbers (the inputs). Does any input repeat?","Input 1 appears twice. What are its outputs?"],"solution":["Inputs: 1, 2, 1, 5. Input 1 repeats.","1 goes to 4 AND to −3: two outputs for one input.","**No, the input 1 has two outputs, 4 and −3**"],"reject":["A","D"]},{"level":"core","q":"Let **f(x) = 3x − 8**. Find **f(4)**.","type":"num","answer":"4","placeholder":"f(4) = ?","hints":["Replace every x with 4.","f(4) = 3(4) − 8.","Multiply first, then subtract."],"solution":["f(4) = 3(4) − 8.","= 12 − 8.","**f(4) = 4**"],"reject":["20","-4"]},{"level":"core","q":"Let **f(x) = −2x + 5**. Find **f(−3)**.","type":"num","answer":"11","placeholder":"f(−3) = ?","hints":["Replace x with (−3), in parentheses.","f(−3) = −2(−3) + 5.","−2 times −3 is positive."],"solution":["f(−3) = −2(−3) + 5.","= 6 + 5.","**f(−3) = 11**"],"reject":["-1","2"]},{"level":"core","q":"A bike shop charges **C(h) = 6h + 10** dollars to rent a bike for h hours. Find **C(4)**.","type":"num","answer":"34","placeholder":"C(4) = ?","hints":["C(4) means replace h with 4.","C(4) = 6(4) + 10.","Multiply first, then add."],"solution":["C(4) = 6(4) + 10.","= 24 + 10.","**C(4) = 34** (a 4-hour rental costs $34)"],"reject":["24","20"]},{"level":"core","q":"State the **range** of **f(x) = 5x − 2** in interval notation.","type":"interval","answer":"(-inf, inf)","accept":["all real numbers"],"hints":["Range = all the possible outputs (y-values).","The slope 5 is not 0, so the line keeps rising forever in both directions.","Every linear function with m ≠ 0 has the same range."],"solution":["f is linear with slope 5 ≠ 0.","As x sweeps all reals, 5x − 2 sweeps all reals.","**Range: (−∞, ∞)**"],"reject":["[0, inf)","(-2, inf)"]},{"level":"core","q":"Which equation is **NOT** a function?","type":"choice","answer":"D","choices":["y = x²","y = 4x − 1","y = −2","x = −4"],"hints":["Use the Vertical Line Test: can a vertical line hit the graph twice?","Picture each graph.","x = −4 is itself a vertical line."],"solution":["y = 4x − 1, y = −2 and y = x² each pass the Vertical Line Test.","x = −4 is a vertical line: the input −4 has every y as an output.","**x = −4**"],"reject":["C","A"]},{"level":"challenge","q":"Let **g(x) = −(2/3)x + 4**. Find **g(5)**. Give an exact fraction.","type":"num","answer":"2/3","placeholder":"g(5) = ?","hints":["Replace x with 5.","g(5) = −(2/3)(5) + 4 = −10/3 + 4.","Write 4 as 12/3, then add."],"solution":["g(5) = −(2/3)(5) + 4.","= −10/3 + 12/3.","**g(5) = 2/3**"],"reject":["22/3","-6"]},{"level":"challenge","q":"Let **f(x) = 2x + k**. If **f(3) = 10**, find **k**.","type":"num","answer":"4","placeholder":"k = ?","hints":["f(3) = 10 means: when x is 3, the output is 10.","Substitute x = 3: 2(3) + k = 10.","6 + k = 10."],"solution":["f(3) = 2(3) + k = 10.","6 + k = 10.","**k = 4**"],"reject":["16","5"]},{"level":"challenge","q":"What is the **range** of the constant function **f(x) = −6**?","type":"choice","answer":"A","choices":["{−6}","(−∞, −6]","[−6, ∞)","(−∞, ∞)"],"hints":["Plug in a few x-values. What comes out each time?","Every input gives the same output.","The range is just that one value."],"solution":["f(0) = −6, f(5) = −6, f(−100) = −6.","The only output is −6.","**{−6}**"],"reject":["D","C"]},{"level":"challenge","q":"A streaming service charges **C(m) = 9m + 15** dollars for m months (a $15 setup fee plus $9 per month). If **C(m) = 159**, how many months is that?","type":"num","answer":"16","placeholder":"months","hints":["C(m) = 159 means the total cost is $159. Solve for m.","9m + 15 = 159.","Subtract 15, then divide by 9."],"solution":["9m + 15 = 159.","9m = 144.","**m = 16 months**"],"reject":["1446","19.3"]},{"level":"challenge","q":"A food truck has **80 tacos** to sell at **$3** each. Its revenue is **R(t) = 3t**, where t is the number of tacos sold. What is the **realistic domain**?","type":"choice","answer":"B","choices":["{0, 1, 2, 3, …}","{0, 1, 2, …, 80}","(−∞, ∞)","{0, 3, 6, …, 240}"],"hints":["Domain = the inputs: the possible numbers of tacos sold.","Can the truck sell −2 tacos? 1.5 tacos? 100 tacos?","t must be a whole number from 0 up to the number of tacos the truck has."],"solution":["t cannot be negative or a fraction of a taco.","The truck only has 80 tacos, so t stops at 80. (D lists the revenues, the range.)","**{0, 1, 2, …, 80}**"],"reject":["C","A"]},{"level":"challenge","q":"Is the set of pairs **{(3, 1), (4, 2), (3, 1), (5, 2)}** a function?","type":"choice","answer":"C","choices":["No, the outputs 1 and 2 each appear twice","Yes, because every input is different","Yes, the input 3 repeats but always gives the same output, 1","No, the input 3 appears twice"],"hints":["A set of pairs fails to be a function only when ONE input gives two DIFFERENT outputs.","The input 3 is listed twice. Compare its outputs.","Both times the input 3 gives 1: it is the same pair written twice."],"solution":["Input 3 appears twice, but its output is 1 both times (the same pair repeated).","Inputs 4 and 5 appear once. Outputs may repeat.","**Yes, the input 3 repeats but always gives the same output, 1**"],"reject":["D","A"]}],"unit":"Unit 2"};
+const DATA = {"lesson":"L2.1","title":"Functions, Notation, Domain & Range","problems":[{"level":"core","q":"Is the set of pairs **{(1, 4), (2, 7), (1, −3), (5, 0)}** a function?","type":"choice","answer":"C","choices":["Yes, every output is different","No, the input 2 has two outputs, 7 and −3","No, the input 1 has two outputs, 4 and −3","Yes, a repeated input is fine if its outputs differ"],"hints":["A function gives each input exactly ONE output.","Look at the first numbers (the inputs). Does any input repeat?","Input 1 appears twice. What are its outputs?"],"solution":["Inputs: 1, 2, 1, 5. Input 1 repeats.","1 goes to 4 AND to −3: two outputs for one input.","**No, the input 1 has two outputs, 4 and −3**"],"reject":["A","D"]},{"level":"core","q":"Let **f(x) = 3x − 8**. Find **f(4)**.","type":"num","answer":"4","placeholder":"f(4) = ?","hints":["Replace every x with 4.","f(4) = 3(4) − 8.","Multiply first, then subtract."],"solution":["f(4) = 3(4) − 8.","= 12 − 8.","**f(4) = 4**"],"reject":["20","-4"]},{"level":"core","q":"Let **f(x) = −9x + 14**. Find **f(−2)**.","type":"num","answer":"32","placeholder":"f(−2) = ?","hints":["Replace x with (−2), in parentheses.","f(−2) = −9(−2) + 14.","−9 times −2 is positive."],"solution":["f(−2) = −9(−2) + 14.","= 18 + 14.","**f(−2) = 32**"],"reject":["-4","3"]},{"level":"core","q":"A bike shop charges **C(h) = 6h + 10** dollars to rent a bike for h hours. Find **C(4)**.","type":"num","answer":"34","placeholder":"C(4) = ?","hints":["C(4) means replace h with 4.","C(4) = 6(4) + 10.","Multiply first, then add."],"solution":["C(4) = 6(4) + 10.","= 24 + 10.","**C(4) = 34** (a 4-hour rental costs $34)"],"reject":["24","20"]},{"level":"core","q":"State the **range** of **f(x) = 5x − 2** in interval notation.","type":"interval","answer":"(-inf, inf)","accept":["all real numbers"],"hints":["Range = all the possible outputs (y-values).","The slope 5 is not 0, so the line keeps rising forever in both directions.","Every linear function with m ≠ 0 has the same range."],"solution":["f is linear with slope 5 ≠ 0.","As x sweeps all reals, 5x − 2 sweeps all reals.","**Range: (−∞, ∞)**"],"reject":["[0, inf)","(-2, inf)"]},{"level":"core","q":"Which equation is **NOT** a function?","type":"choice","answer":"D","choices":["y = |x|","y = 6x − 13","y = −9","x = y²"],"hints":["A function gives exactly one output y for each input x.","Pick an input such as x = 9 and look for every y that works.","For x = y², what numbers squared give 9?"],"solution":["y = |x|, y = 6x − 13 and y = −9 each give one y for every x.","For x = y², the input 9 has two outputs, 3 and −3.","**x = y²**"],"reject":["C","A"]},{"level":"challenge","q":"Let **g(x) = −(3/4)x + 6**. Find **g(7)**. Give an exact fraction.","type":"num","answer":"3/4","placeholder":"g(7) = ?","hints":["Replace x with 7.","g(7) = −(3/4)(7) + 6 = −21/4 + 6.","Write 6 as 24/4, then add."],"solution":["g(7) = −(3/4)(7) + 6.","= −21/4 + 24/4.","**g(7) = 3/4**"],"reject":["45/4","-15"]},{"level":"challenge","q":"Let **f(x) = 2x + k**. If **f(3) = 10**, find **k**.","type":"num","answer":"4","placeholder":"k = ?","hints":["f(3) = 10 means: when x is 3, the output is 10.","Substitute x = 3: 2(3) + k = 10.","6 + k = 10."],"solution":["f(3) = 2(3) + k = 10.","6 + k = 10.","**k = 4**"],"reject":["16","5"]},{"level":"challenge","q":"What is the **range** of the constant function **f(x) = −6**?","type":"choice","answer":"A","choices":["{−6}","(−∞, −6]","[−6, ∞)","(−∞, ∞)"],"hints":["Plug in a few x-values. What comes out each time?","Every input gives the same output.","The range is just that one value."],"solution":["f(0) = −6, f(5) = −6, f(−100) = −6.","The only output is −6.","**{−6}**"],"reject":["D","C"]},{"level":"challenge","q":"A streaming service charges **C(m) = 9m + 15** dollars for m months (a $15 setup fee plus $9 per month). If **C(m) = 159**, how many months is that?","type":"num","answer":"16","placeholder":"months","hints":["C(m) = 159 means the total cost is $159. Solve for m.","9m + 15 = 159.","Subtract 15, then divide by 9."],"solution":["9m + 15 = 159.","9m = 144.","**m = 16 months**"],"reject":["1446","19.3"]},{"level":"challenge","q":"A food truck has **80 tacos** to sell at **$3** each. Its revenue is **R(t) = 3t**, where t is the number of tacos sold. What is the **realistic domain**?","type":"choice","answer":"B","choices":["{0, 1, 2, 3, …}","{0, 1, 2, …, 80}","(−∞, ∞)","{0, 3, 6, …, 240}"],"hints":["Domain = the inputs: the possible numbers of tacos sold.","Can the truck sell −2 tacos? 1.5 tacos? 100 tacos?","t must be a whole number from 0 up to the number of tacos the truck has."],"solution":["t cannot be negative or a fraction of a taco.","The truck only has 80 tacos, so t stops at 80. (D lists the revenues, the range.)","**{0, 1, 2, …, 80}**"],"reject":["C","A"]},{"level":"challenge","q":"Is the set of pairs **{(3, 1), (4, 2), (3, 1), (5, 2)}** a function?","type":"choice","answer":"C","choices":["No, the outputs 1 and 2 each appear twice","Yes, because every input is different","Yes, the input 3 repeats but always gives the same output, 1","No, the input 3 appears twice"],"hints":["A set of pairs fails to be a function only when ONE input gives two DIFFERENT outputs.","The input 3 is listed twice. Compare its outputs.","Both times the input 3 gives 1: it is the same pair written twice."],"solution":["Input 3 appears twice, but its output is 1 both times (the same pair repeated).","Inputs 4 and 5 appear once. Outputs may repeat.","**Yes, the input 3 repeats but always gives the same output, 1**"],"reject":["D","A"]}],"unit":"Unit 2"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>");

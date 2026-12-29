@@ -161,16 +161,60 @@ button.ghost:disabled{opacity:.45;cursor:default}
       if (j > 0 && isVal(prev) && startsVal(toks[j])) out.push("*");
       const unary = (toks[j] === "-" || toks[j] === "+") && (prev === null || /^[-+*/(,]$/.test(prev) || prev === "^" || prev === "**");
       if (unary && toks[j] === "+") continue;
-      if (unary && prev !== "^" && prev !== "**") { out.push("(-1)*"); continue; } // JS forbids -a**b
+      if (unary && prev !== "^" && prev !== "**") { // JS forbids -a**b; after "/" the sign goes with the divisor
+        let b = j - 1; while (b >= 0 && /^[-+]$/.test(toks[b])) b--;
+        out.push(toks[b] === "/" ? "(-1)/" : "(-1)*"); continue;
+      }
       out.push(toks[j]);
     }
     const map = { sqrt: "Math.sqrt", cbrt: "Math.cbrt", abs: "Math.abs", log: "Math.log10", ln: "Math.log",
       sin: "S.sin", cos: "S.cos", tan: "S.tan", asin: "S.asin", acos: "S.acos", atan: "S.atan", exp: "Math.exp",
       pi: "Math.PI", e: "Math.E", "^": "**" };
-    const js = out.map(t => map[t] || t).join("");
+    // An exponent typed in numbers is read as the exact fraction it is, in whole numbers, nothing rounded. In lowest terms, over an odd
+    // bottom a negative base has a real power: 1 when the top is even, -1 when it is odd. Over an even bottom it has none: 0.
+    // null: a letter, root or function is in the exponent, so there is no typed fraction to read.
+    const oddRoot = js => {
+      let i = 0; const no = () => { throw 0; };
+      const eat = c => js.startsWith(c, i) && (i += c.length, true);
+      const atom = () => {
+        if (eat("-")) { const v = atom(); return [-v[0], v[1]]; }
+        if (eat("(")) { const v = sum(); return eat(")") ? v : no(); }
+        if (eat("S.pow(")) {
+          let v = sum(); eat(",") || no(); const e = sum(), n = e[1] && e[0] / e[1];
+          if (!/^,(-?[01]|null)\)/.test(js.slice(i, i + 6)) || n * e[1] !== e[0] || n > 999n || n < -999n) no();
+          i = js.indexOf(")", i) + 1; if (n < 0n) v = v[0] ? [v[1], v[0]] : no();
+          return [v[0] ** (n < 0n ? -n : n), v[1] ** (n < 0n ? -n : n)];
+        }
+        const re = /(\d*)\.?(\d*)/y; re.lastIndex = i; const m = re.exec(js);
+        if (!(m[1] + m[2])) no();
+        i = re.lastIndex; return [BigInt(m[1] + m[2]), 10n ** BigInt(m[2].length)];
+      };
+      const prod = () => { let v = atom(); for (;;) {
+        if (eat("*")) { const w = atom(); v = [v[0] * w[0], v[1] * w[1]]; }
+        else if (eat("/")) { const w = atom(); v = w[0] ? [v[0] * w[1], v[1] * w[0]] : no(); }
+        else return v; } };
+      const sum = () => { let v = prod(); for (;;) {
+        const g = eat("+") ? 1n : eat("-") ? -1n : 0n; if (!g) return v;
+        const w = prod(); v = [v[0] * w[1] + g * w[0] * v[1], v[1] * w[1]]; } };
+      const twos = x => (x & -x).toString(2).length; // how many times 2 goes into x, plus 1
+      try { const v = sum(); if (i < js.length) return null; if (!v[0]) return 1;
+        const a = twos(v[0]), b = twos(v[1]); return a > b ? 1 : a < b ? 0 : -1; } catch (e) { return null; }
+    };
+    const fn = t => /^(Math|S)\.[a-z0-9]+$/.test(t);
+    const pw = ks => { for (let k; (k = ks.lastIndexOf("**")) >= 0;) { // right to left: base^exponent becomes S.pow(base,exponent)
+      let a = k - 1, b = k + 1, d = 1;
+      if (ks[a] === ")") { while (d && --a >= 0) d += ks[a] === ")" ? 1 : ks[a] === "(" ? -1 : 0; if (a > 0 && fn(ks[a - 1])) a--; }
+      while (ks[b] === "-" || ks[b] === "(-1)*") b++;
+      if (fn(ks[b])) b++;
+      if (ks[b] === "(") { d = 1; while (d && ++b < ks.length) d += ks[b] === "(" ? 1 : ks[b] === ")" ? -1 : 0; }
+      if (a < 0 || b >= ks.length) throw new Error("syntax");
+      ks.splice(a, b - a + 1, "S.pow(" + pw(ks.slice(a, k)) + "," + (d = ks.slice(k + 1, b + 1).join("")) + "," + oddRoot(d) + ")");
+    } return ks.join(""); };
+    const js = pw(out.map(t => map[t] || t));
     if (/\*\*\*|^\*|[+\-*/]$/.test(js)) throw new Error("syntax");
     // trig in degrees (Unit 12 works in degrees)
-    const S = { sin: d => Math.sin(d * Math.PI / 180), cos: d => Math.cos(d * Math.PI / 180), tan: d => Math.tan(d * Math.PI / 180),
+    const S = { pow: (b, e, r) => b < 0 && r !== null ? (r ? r * Math.pow(-b, e) : NaN) : Math.pow(b, e), // (-8)^(2/3) = 4; r is from oddRoot
+      sin: d => Math.sin(d * Math.PI / 180), cos: d => Math.cos(d * Math.PI / 180), tan: d => Math.tan(d * Math.PI / 180),
       asin: v => Math.asin(v) * 180 / Math.PI, acos: v => Math.acos(v) * 180 / Math.PI, atan: v => Math.atan(v) * 180 / Math.PI };
     const f = new Function("S", ...vars, "return (" + js + ");");
     return (...args) => f(S, ...args);
@@ -195,7 +239,15 @@ button.ghost:disabled{opacity:.45;cursor:default}
       if (!isFinite(va) || !close(va, vb, 1e-7 * Math.max(1, Math.abs(vb)))) return false;
       hits++;
     }
-    return hits >= 4;
+    if (hits < 4) return false;
+    if (/[>≥]\s*0|assume[^.]*positive/i.test(p.q)) return true;
+    for (let t = 0; t < 12; t++) {
+      const args = vars.map((_, k) => ((t >> k) % 2 ? 1 : -1) * (0.37 + 0.61 * ((t * 7 + k * 3) % 11) / 3 + k * 0.13));
+      const va = fa(...args), vb = fb(...args);
+      if (!isFinite(vb)) continue;
+      if (!isFinite(va) || !close(va, vb, 1e-7 * Math.max(1, Math.abs(vb)))) return false;
+    }
+    return true;
   }
 
   function stripLhs(s, p) {
@@ -257,7 +309,12 @@ button.ghost:disabled{opacity:.45;cursor:default}
   function sameInterval(a, b) {
     const A = parseInterval(a), B = parseInterval(b);
     if (!A || !B || A.length !== B.length) return false;
-    return A.every((x, k) => x[0] === B[k][0] && x[3] === B[k][3] && endEq(x[1], B[k][1]) && endEq(x[2], B[k][2]));
+    const left = B.slice(); // a union is a set, so its pieces may come in any order
+    return A.every(x => {
+      const k = left.findIndex(y => x[0] === y[0] && x[3] === y[3] && endEq(x[1], y[1]) && endEq(x[2], y[2]));
+      if (k < 0) return false;
+      left.splice(k, 1); return true;
+    });
   }
 
   function parseComplex(s) {
@@ -291,9 +348,10 @@ button.ghost:disabled{opacity:.45;cursor:default}
     let t = String(typed || "").trim();
     if ((p.type || "num") === "num") t = t.replace(/(\d)\s*[xX]\s*10\s*\^/g, "$1*10^");
     if (!t) return { ok: false, msg: "Type an answer first.", empty: true };
-    if (p.forbid) for (const f of p.forbid) if (clean(t).toLowerCase().includes(clean(f).toLowerCase()))
+    const noStar = clean(t).replace(/([^*])\*(?=[(a-z√∛])/gi, "$1"); // (x+2)*(x+5) is the same form as (x+2)(x+5)
+    if (p.forbid) for (const f of p.forbid) if ([clean(t), noStar].some(s => s.toLowerCase().includes(clean(f).toLowerCase())))
       return { ok: false, msg: p.forbidMsg || "Equal, but not in the form asked for. Simplify all the way." };
-    if (p.must) for (const f of p.must) if (!new RegExp(f, "i").test(clean(t)))
+    if (p.must) for (const f of p.must) if (![clean(t), noStar].some(s => new RegExp(f, "i").test(s)))
       return { ok: false, msg: p.mustMsg || "Not in the form asked for. Check the directions." };
     const answers = [p.answer].concat(p.accept || []);
     const type = p.type || "num";
@@ -301,12 +359,18 @@ button.ghost:disabled{opacity:.45;cursor:default}
       let ok = false;
       if (type === "num") ok = sameNum(t, ans, p) || sameNum(prepNum(t), prepNum(ans), p);
       else if (type === "expr") { const s = stripLhs(t, p); ok = s != null && sameExpr(s, stripLhs(ans, p) ?? ans, p); }
-      else if (type === "list") ok = /no\s*solution|∅/i.test(ans) ? /no\s*solution|∅|none/i.test(t) : sameList(t, ans, p);
+      else if (type === "list") ok = /no\s*solution|∅/i.test(ans) ? /^(there(is|are)|it?has|xhas)?(no(real)?solutions?(exists?)?|none|∅|(the)?emptyset|\{\})(\(∅\))?[.!]?$/i.test(t.replace(/\s+/g, "")) : sameList(t, ans, p);
       else if (type === "point") { const A = parsePoint(t), B = parsePoint(ans); ok = !!(A && B && sameNum(A[0], B[0], p) && sameNum(A[1], B[1], p)); }
       else if (type === "interval") ok = sameInterval(t, ans);
       else if (type === "complex") ok = sameComplex(t, ans, p) || sameComplex(prepNum(t), prepNum(ans), p);
       else if (type === "choice") ok = norm(t) === norm(ans);
       else if (type === "text") ok = norm(t) === norm(ans);
+      if (ok && p.reduced) { // signs and parentheses aside, it must be whole/whole, exactly equal to the key, in lowest terms
+        const F = s => /^(\d+)\/(\d+)$/.exec(clean(prepNum(s)).replace(/[-+()]/g, "")), m = F(t), k = F(ans);
+        if (!m) return { ok: false, msg: "Write the exact answer as one reduced fraction." };
+        if (BigInt(m[1]) * BigInt(k[2]) !== BigInt(m[2]) * BigInt(k[1])) continue; // a rounded decimal typed as a fraction
+        if (BigInt(m[1]) !== BigInt(k[1])) return { ok: false, msg: "Equal, but reduce the fraction." };
+      }
       if (ok) return { ok: true };
     }
     if (type === "point" && !parsePoint(t)) return { ok: false, msg: "Write it as an ordered pair, like (2, −3)." };
@@ -320,7 +384,7 @@ button.ghost:disabled{opacity:.45;cursor:default}
 })(this);
 </script>
 <script>
-const DATA = {"lesson":"L2.4","title":"Graphing Lines & Linear Inequalities","howto":"Type points like (5, 0) and equations like y = 2x − 6. For shading questions, pick a choice.","problems":[{"level":"core","q":"Graph **y = (3/5)x − 2** by starting at the y-intercept and using the slope once (rise, then run to the right). What point do you land on?","type":"point","answer":"(5, 1)","placeholder":"(x, y)","hints":["The y-intercept is b = −2, so start at (0, −2).","Slope 3/5 means rise 3, run 5.","From (0, −2): up 3, right 5."],"solution":["Start at (0, −2).","Up 3: y = 1. Right 5: x = 5.","**(5, 1)**"],"reject":["(3, 3)","(5, -5)"]},{"level":"core","q":"Find the **x-intercept** of **2x + 7y = 14**.","type":"point","answer":"(7, 0)","placeholder":"(x, 0)","hints":["At the x-intercept, y = 0.","2x + 7(0) = 14.","2x = 14."],"solution":["Set y = 0: 2x = 14.","x = 7.","**(7, 0)**"],"reject":["(0, 2)","(2, 0)"]},{"level":"core","q":"Find the **y-intercept** of **5x − 3y = 15**.","type":"point","answer":"(0, -5)","placeholder":"(0, y)","hints":["At the y-intercept, x = 0.","5(0) − 3y = 15.","−3y = 15."],"solution":["Set x = 0: −3y = 15.","y = −5.","**(0, −5)**"],"reject":["(0, 5)","(3, 0)"]},{"level":"core","q":"A line passes through **(−3, 0)** and **(0, −9)**. Which is true?","type":"choice","answer":"C","choices":["Slope 3; the function is increasing","Slope −3; the function is increasing","Slope −3; the function is decreasing","Slope −1/3; the function is decreasing"],"hints":["Find the slope with m = (y₂ − y₁)/(x₂ − x₁).","m = (−9 − 0)/(0 − (−3)) = −9/3.","A positive slope means increasing; a negative slope means decreasing."],"solution":["m = (−9 − 0)/(0 − (−3)) = −9/3 = −3.","The slope is negative, so the function is decreasing.","**Slope −3; the function is decreasing**"],"reject":["A","B"]},{"level":"core","q":"How do you graph **y \u003c 2x + 3**?","type":"choice","answer":"D","choices":["Dashed line, shade above","Solid line, shade above","Solid line, shade below","Dashed line, shade below"],"hints":["\u003c and > use a dashed line. ≤ and ≥ use a solid line.","Use the test point (0, 0): is 0 \u003c 2(0) + 3?","The test is true, so shade the side that contains the origin. Is the origin above or below the line?"],"solution":["\u003c is strict: dashed boundary line y = 2x + 3.","Test (0, 0): 0 \u003c 3 is true, so shade the side with the origin, which is below the line.","**Dashed line, shade below**"],"reject":["C","A"]},{"level":"core","q":"Is the point **(1, 2)** a solution of **y ≥ 3x − 2**?","type":"choice","answer":"A","choices":["Yes, because 2 ≥ 1 is true","No, because 1 ≥ 4 is false","Yes, but only if the boundary line is dashed","No, because 2 ≥ 5 is false"],"hints":["Substitute x = 1 and y = 2.","Right side: 3(1) − 2 = 1.","Is 2 ≥ 1?"],"solution":["2 ≥ 3(1) − 2 → 2 ≥ 1.","That is true.","**Yes, because 2 ≥ 1 is true**"],"reject":["D","B"]},{"level":"challenge","q":"How do you graph **2x − 3y > 6**?","type":"choice","answer":"B","choices":["Dashed line, shade above","Dashed line, shade below","Solid line, shade below","Solid line, shade above"],"hints":["The symbol > is strict. Is the boundary line dashed or solid?","The boundary 2x − 3y = 6 has intercepts (3, 0) and (0, −2). Test (0, 0): is 2(0) − 3(0) > 6?","The test is false, so shade the side that does NOT contain the origin. The origin is above this line."],"solution":["> is strict: dashed boundary through (3, 0) and (0, −2).","Test (0, 0): 0 > 6 is false, so shade the side without the origin. The origin is above the line, so shade below.","**Dashed line, shade below**"],"reject":["A","D"]},{"level":"challenge","q":"How do you graph **3x − y ≥ 6**?","type":"choice","answer":"C","choices":["Solid line, shade above","Dashed line, shade below","Solid line, shade below","Dashed line, shade above"],"hints":["The symbol ≥ includes the boundary. Is the line dashed or solid?","The boundary 3x − y = 6 has intercepts (2, 0) and (0, −6). Test (0, 0): is 3(0) − 0 ≥ 6?","The test is false, so shade the side that does NOT contain the origin. The origin is above this line."],"solution":["≥ is inclusive: solid boundary through (2, 0) and (0, −6).","Test (0, 0): 0 ≥ 6 is false, so shade the side without the origin. The origin is above the line, so shade below.","**Solid line, shade below**"],"reject":["A","D"]},{"level":"challenge","q":"Solve **−4y ≤ 12** for y. How do you graph the result?","type":"choice","answer":"D","choices":["Solid vertical line x = −3, shade right","Solid horizontal line y = −3, shade below","Dashed horizontal line y = −3, shade above","Solid horizontal line y = −3, shade above"],"hints":["Divide both sides by −4. What happens to the inequality symbol?","Dividing by a negative flips the symbol: y ≥ −3.","y = −3 is a horizontal line. Test (0, 0): is 0 ≥ −3?"],"solution":["−4y ≤ 12 → divide by −4 and flip: y ≥ −3.","Boundary y = −3 is horizontal and solid (≥). Test (0, 0): 0 ≥ −3 is true, so shade the side with the origin.","**Solid horizontal line y = −3, shade above**"],"reject":["B","C"]},{"level":"challenge","q":"A line has x-intercept **(−2, 0)** and y-intercept **(0, 8)**. Write its equation in slope-intercept form.","type":"expr","answer":"y=4x+8","lhs":"y","placeholder":"y = mx + b","hints":["Use the two intercepts as points to find the slope.","Slope = (8 − 0)/(0 − (−2)).","m = 4, and the y-intercept gives b."],"solution":["Points (−2, 0) and (0, 8): m = 8/2 = 4.","b = 8.","**y = 4x + 8**"],"reject":["y=-4x+8","y=4x-2"]},{"level":"challenge","q":"A student has **$24** for snacks. Chips cost **$3** and drinks cost **$2**, so **3x + 2y ≤ 24** (x = chips, y = drinks). Find the **y-intercept** of the boundary line.","type":"point","answer":"(0, 12)","placeholder":"(0, y)","hints":["The y-intercept is where x = 0 (no chips).","3(0) + 2y = 24.","2y = 24."],"solution":["Set x = 0: 2y = 24.","y = 12: buying only drinks, the student can get 12.","**(0, 12)**"],"reject":["(0, 8)","(8, 0)"]},{"level":"challenge","q":"A graph shows the line **y = −2x + 1** drawn **dashed**, with the region **above** it shaded. Which inequality is graphed?","type":"choice","answer":"A","choices":["y > −2x + 1","y ≤ −2x + 1","y \u003c −2x + 1","y ≥ −2x + 1"],"hints":["Dashed means strict: \u003c or >.","Shaded above, with y alone on the left, means y is greater.","Combine: y … −2x + 1."],"solution":["Dashed: \u003c or >, not ≤ or ≥.","Above: y > ….","**y > −2x + 1**"],"reject":["D","B"]}],"unit":"Unit 2"};
+const DATA = {"lesson":"L2.4","title":"Graphing Lines & Linear Inequalities","howto":"Type points like (5, 0) and equations like y = 2x − 6. For shading questions, pick a choice.","problems":[{"level":"core","q":"Graph **y = (3/5)x − 2** by starting at the y-intercept and using the slope once (rise, then run to the right). What point do you land on?","type":"point","answer":"(5, 1)","placeholder":"(x, y)","hints":["The y-intercept is b = −2, so start at (0, −2).","Slope 3/5 means rise 3, run 5.","From (0, −2): up 3, right 5."],"solution":["Start at (0, −2).","Up 3: y = 1. Right 5: x = 5.","**(5, 1)**"],"reject":["(3, 3)","(5, -5)"]},{"level":"core","q":"Find the **x-intercept** of **2x + 7y = 14**.","type":"point","answer":"(7, 0)","placeholder":"(x, 0)","hints":["At the x-intercept, y = 0.","2x + 7(0) = 14.","2x = 14."],"solution":["Set y = 0: 2x = 14.","x = 7.","**(7, 0)**"],"reject":["(0, 2)","(2, 0)"]},{"level":"core","q":"Find the **y-intercept** of **5x − 3y = 15**.","type":"point","answer":"(0, -5)","placeholder":"(0, y)","hints":["At the y-intercept, x = 0.","5(0) − 3y = 15.","−3y = 15."],"solution":["Set x = 0: −3y = 15.","y = −5.","**(0, −5)**"],"reject":["(0, 5)","(3, 0)"]},{"level":"core","q":"A line passes through **(−2, 0)** and **(0, −14)**. Which is true?","type":"choice","answer":"C","choices":["Slope 7; the function is increasing","Slope −7; the function is increasing","Slope −7; the function is decreasing","Slope −1/7; the function is decreasing"],"hints":["Find the slope with m = (y₂ − y₁)/(x₂ − x₁).","m = (−14 − 0)/(0 − (−2)) = −14/2.","A positive slope means increasing; a negative slope means decreasing."],"solution":["m = (−14 − 0)/(0 − (−2)) = −14/2 = −7.","The slope is negative, so the function is decreasing.","**Slope −7; the function is decreasing**"],"reject":["A","B"]},{"level":"core","q":"How do you graph **y \u003c 2x + 3**?","type":"choice","answer":"D","choices":["Dashed line, shade above","Solid line, shade above","Solid line, shade below","Dashed line, shade below"],"hints":["\u003c and > use a dashed line. ≤ and ≥ use a solid line.","Use the test point (0, 0): is 0 \u003c 2(0) + 3?","The test is true, so shade the side that contains the origin. Is the origin above or below the line?"],"solution":["\u003c is strict: dashed boundary line y = 2x + 3.","Test (0, 0): 0 \u003c 3 is true, so shade the side with the origin, which is below the line.","**Dashed line, shade below**"],"reject":["C","A"]},{"level":"core","q":"Is the point **(2, 9)** a solution of **y ≥ 9x − 13**?","type":"choice","answer":"A","choices":["Yes, because 9 ≥ 5 is true","No, because 2 ≥ 68 is false","Yes, but only if the boundary line is dashed","No, because 9 ≥ 31 is false"],"hints":["Substitute x = 2 and y = 9.","Right side: 9(2) − 13 = 5.","Is 9 ≥ 5?"],"solution":["9 ≥ 9(2) − 13 → 9 ≥ 5.","That is true.","**Yes, because 9 ≥ 5 is true**"],"reject":["D","B"]},{"level":"challenge","q":"How do you graph **5x − 4y > 20**?","type":"choice","answer":"B","choices":["Dashed line, shade above","Dashed line, shade below","Solid line, shade below","Solid line, shade above"],"hints":["The symbol > is strict. Is the boundary line dashed or solid?","The boundary 5x − 4y = 20 has intercepts (4, 0) and (0, −5). Test (0, 0): is 5(0) − 4(0) > 20?","The test is false, so shade the side that does NOT contain the origin. The origin is above this line."],"solution":["> is strict: dashed boundary through (4, 0) and (0, −5).","Test (0, 0): 0 > 20 is false, so shade the side without the origin. The origin is above the line, so shade below.","**Dashed line, shade below**"],"reject":["A","D"]},{"level":"challenge","q":"How do you graph **7x − y ≥ 14**?","type":"choice","answer":"C","choices":["Solid line, shade above","Dashed line, shade below","Solid line, shade below","Dashed line, shade above"],"hints":["The symbol ≥ includes the boundary. Is the line dashed or solid?","The boundary 7x − y = 14 has intercepts (2, 0) and (0, −14). Test (0, 0): is 7(0) − 0 ≥ 14?","The test is false, so shade the side that does NOT contain the origin. The origin is above this line."],"solution":["≥ is inclusive: solid boundary through (2, 0) and (0, −14).","Test (0, 0): 0 ≥ 14 is false, so shade the side without the origin. The origin is above the line, so shade below.","**Solid line, shade below**"],"reject":["A","D"]},{"level":"challenge","q":"Solve **−4y ≤ 12** for y. How do you graph the result?","type":"choice","answer":"D","choices":["Solid vertical line x = −3, shade right","Solid horizontal line y = −3, shade below","Dashed horizontal line y = −3, shade above","Solid horizontal line y = −3, shade above"],"hints":["Divide both sides by −4. What happens to the inequality symbol?","Dividing by a negative flips the symbol: y ≥ −3.","y = −3 is a horizontal line. Test (0, 0): is 0 ≥ −3?"],"solution":["−4y ≤ 12 → divide by −4 and flip: y ≥ −3.","Boundary y = −3 is horizontal and solid (≥). Test (0, 0): 0 ≥ −3 is true, so shade the side with the origin.","**Solid horizontal line y = −3, shade above**"],"reject":["B","C"]},{"level":"challenge","q":"A line has x-intercept **(−2, 0)** and y-intercept **(0, 8)**. Write its equation in slope-intercept form.","type":"expr","answer":"y=4x+8","lhs":"y","placeholder":"y = mx + b","hints":["Use the two intercepts as points to find the slope.","Slope = (8 − 0)/(0 − (−2)).","m = 4, and the y-intercept gives b."],"solution":["Points (−2, 0) and (0, 8): m = 8/2 = 4.","b = 8.","**y = 4x + 8**"],"reject":["y=-4x+8","y=4x-2"]},{"level":"challenge","q":"A student has **$24** for snacks. Chips cost **$3** and drinks cost **$2**, so **3x + 2y ≤ 24** (x = chips, y = drinks). Find the **y-intercept** of the boundary line.","type":"point","answer":"(0, 12)","placeholder":"(0, y)","hints":["The y-intercept is where x = 0 (no chips).","3(0) + 2y = 24.","2y = 24."],"solution":["Set x = 0: 2y = 24.","y = 12: buying only drinks, the student can get 12.","**(0, 12)**"],"reject":["(0, 8)","(8, 0)"]},{"level":"challenge","q":"A graph shows the line **y = −8x + 3** drawn **dashed**, with the region **above** it shaded. Which inequality is graphed?","type":"choice","answer":"A","choices":["y > −8x + 3","y ≤ −8x + 3","y \u003c −8x + 3","y ≥ −8x + 3"],"hints":["Dashed means strict: \u003c or >.","Shaded above, with y alone on the left, means y is greater.","Combine: y … −8x + 3."],"solution":["Dashed: \u003c or >, not ≤ or ≥.","Above: y > ….","**y > −8x + 3**"],"reject":["D","B"]}],"unit":"Unit 2"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>");

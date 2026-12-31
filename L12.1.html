@@ -136,8 +136,9 @@ br.sb+.sq{display:inline-block;width:1.4em}
 
   function clean(s) {
     return String(s).replace(/[−–—]/g, "-").replace(/×|·/g, "*").replace(/÷/g, "/")
-      .replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/⁴/g, "^4")
-      .replace(/[⁵⁶⁷⁸⁹]/g, c => "^" + (5 + "⁵⁶⁷⁸⁹".indexOf(c)))
+      .replace(/\s+/g, "")
+      // raised digits side by side are one power: ²⁵ is ^25; a number right after it is a new factor, so 3²5 is 3^(2)5
+      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?=(\.?\d)?)/g, (r, d) => { const n = r.replace(/./g, c => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)); return d ? "^(" + n + ")" : "^" + n; })
       .replace(/∞/g, "inf").replace(/infinity/gi, "inf");
   }
 

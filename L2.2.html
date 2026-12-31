@@ -73,11 +73,27 @@ button.ghost:disabled{opacity:.45;cursor:default}
 .progress{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 @media (max-width:420px){.q{font-size:18px}h1{font-size:24px}}
 @media (prefers-reduced-motion:no-preference){.card.pop{animation:pop .25s ease}@keyframes pop{from{transform:scale(.985)}to{transform:none}}}
+/* mathfmt v1 */
+.fr{display:inline-block;text-indent:0;vertical-align:middle;text-align:center;line-height:1.1;margin:0 .08em;font-size:.94em;white-space:nowrap}
+.fr>.fn,.fr>.fd{display:block;padding:0 .16em}
+.fr>.fn{border-bottom:.07em solid currentColor;padding-bottom:.05em}
+.fr>.fd{padding-top:.06em}
+sup .fr,sub .fr{font-size:.9em;line-height:1}
+.fr .fr{font-size:.92em}
+.rd{display:inline-block;text-indent:0;white-space:nowrap;vertical-align:baseline;line-height:1}
+.rd>.ri{display:inline-block;font-size:.58em;vertical-align:.95em;margin-right:-.5em;line-height:1}
+.rd>svg{display:inline-block;width:.58em;height:1.06em;vertical-align:-.2em;overflow:visible}
+.rd>.rc{display:inline-block;border-top:.07em solid currentColor;padding:.06em .08em 0 .04em;line-height:1;vertical-align:baseline}
+.rd>.rc.e{min-width:.55em}
+.rd.t>svg{height:2.3em;vertical-align:-.95em}
+.rd.t>.ri{vertical-align:2em}
+.rd.t>.rc{vertical-align:middle}
+br.sb+.sq{display:inline-block;width:1.4em}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a href="index.html">← All lessons</a><button class="theme" id="theme" type="button">Light mode</button></div>
+  <div class="top"><a href="index.html" id="all" style="visibility:hidden">← All lessons</a><button class="theme" id="theme" type="button">Light mode</button></div>
   <header>
     <div class="eyebrow" id="eyebrow"></div>
     <h1 id="title"></h1>
@@ -121,6 +137,7 @@ button.ghost:disabled{opacity:.45;cursor:default}
   function clean(s) {
     return String(s).replace(/[−–—]/g, "-").replace(/×|·/g, "*").replace(/÷/g, "/")
       .replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/⁴/g, "^4")
+      .replace(/[⁵⁶⁷⁸⁹]/g, c => "^" + (5 + "⁵⁶⁷⁸⁹".indexOf(c)))
       .replace(/∞/g, "inf").replace(/infinity/gi, "inf");
   }
 
@@ -344,8 +361,50 @@ button.ghost:disabled{opacity:.45;cursor:default}
     return c;
   }
 
+  // Dec 26: what a student may type around the answer. Each step runs only on an item that has the field in its data.
+  function tidy(p, t) {
+    const bare = s => s.replace(/\s+/g, "").toLowerCase();
+    if (p.brackets) t = t.replace(/\[/g, "(").replace(/\]/g, ")");
+    if (p.cubeSign) t = t.replace(/³\s*√/g, "∛");
+    if (p.units) t = t.replace(new RegExp("\\s*\\b(?:" + p.units.join("|") + ")\\s*\\.?$", "i"), "").replace(new RegExp("([0-9)])(?:" + p.units.join("|") + ")$", "i"), "$1");
+    if (p.excluded) t = t.replace(/\bx\s*≠/gi, " ");
+    if (p.only) t = t.replace(/\s+only\s*\.?$/i, "");
+    if (p.listHelp) t = t.replace(/^\s*both\b/i, "").replace(/&/g, ",");
+    if (p.tail) t = t.replace(/\s*,?\s*(?:for\s+)?x\s*(?:≥|>=)\s*0\s*$/i, "");
+    if (p.names) { const k = t.indexOf("="); if (k > 0 && p.names.some(n => bare(n) === bare(t.slice(0, k)))) t = t.slice(k + 1); }
+    if (p.oneFraction) { const m = /^\(([^()]+)\)\/(\d+)$/.exec(clean(t)), c = m && parseComplex(m[1]); if (c) t = c[0] + "/" + m[2] + (/^[+-]/.test(c[1]) ? "" : "+") + c[1] + "/" + m[2] + "i"; }
+    return t.trim();
+  }
+
+  // true when a radical in the typed answer still holds a square (or cube) factor or a fraction, or stands in a denominator
+  function unsimplified(s) {
+    const c = clean(s).toLowerCase().replace(/sqrt/g, "√").replace(/cbrt/g, "∛");
+    if (/\/[√∛]/.test(c) || /\/\([^()]*[√∛]/.test(c)) return true;
+    const re = /([√∛])(?:\(((?:[^()]|\([^()]*\))*)\)|(\d+))/g; let m;
+    while ((m = re.exec(c))) {
+      const n = m[1] === "√" ? 2 : 3, arg = m[2] != null ? m[2] : m[3];
+      if (arg.includes("/")) return true;
+      const pow = {}; let k = 1;
+      for (const x of arg.matchAll(/(\d+|[a-z])(?:\^\(?(\d+)\)?)?/g)) { const e = +(x[2] || 1); if (/\d/.test(x[1])) k *= Math.pow(+x[1], e); else pow[x[1]] = (pow[x[1]] || 0) + e; }
+      if (Object.values(pow).some(e => e >= n)) return true;
+      for (let f = 2; Math.pow(f, n) <= k; f++) if (k % Math.pow(f, n) === 0) return true;
+    }
+    return false;
+  }
+  const MORE = "This can be simplified more.";
+
+  // a wrong answer that is only written in a way the page cannot read gets a message that helps
+  function howToWrite(p, t) {
+    const c = clean(t).toLowerCase(), ans = clean(p.answer);
+    if (/(?:sqrt|cbrt)[0-9a-z]/.test(c) || (/[√∛]\([^()]*[a-z]/.test(ans) && /[√∛]\d+[a-z]/.test(c))) return "Put the radicand in parentheses.";
+    if (p.simplest && /\^\d+\s+\d/.test(t)) return "Write the number in front of the variable.";
+    if (p.listHelp && (/^\(.*,.*\)$/.test(c) || (!/[,;]/.test(c) && (c.match(/=/g) || []).length > 1))) return "Separate the answers with a comma, no parentheses.";
+    if (p.exact && /^-?\d*\.\d+$/.test(c) && Math.abs(+c - num(ans)) < 0.005) return "Give the exact fraction.";
+    return "";
+  }
+
   function check(p, typed) {
-    let t = String(typed || "").trim();
+    let t = tidy(p, String(typed || "").trim());
     if ((p.type || "num") === "num") t = t.replace(/(\d)\s*[xX]\s*10\s*\^/g, "$1*10^");
     if (!t) return { ok: false, msg: "Type an answer first.", empty: true };
     const noStar = clean(t).replace(/([^*])\*(?=[(a-z√∛])/gi, "$1"); // (x+2)*(x+5) is the same form as (x+2)(x+5)
@@ -365,6 +424,7 @@ button.ghost:disabled{opacity:.45;cursor:default}
       else if (type === "complex") ok = sameComplex(t, ans, p) || sameComplex(prepNum(t), prepNum(ans), p);
       else if (type === "choice") ok = norm(t) === norm(ans);
       else if (type === "text") ok = norm(t) === norm(ans);
+      if (ok && ((p.simplest && unsimplified(t)) || (p.more || []).some(f => new RegExp(f, "i").test(clean(t))))) return { ok: false, msg: MORE };
       if (ok && p.reduced) { // signs and parentheses aside, it must be whole/whole, exactly equal to the key, in lowest terms
         const F = s => /^(\d+)\/(\d+)$/.exec(clean(prepNum(s)).replace(/[-+()]/g, "")), m = F(t), k = F(ans);
         if (!m) return { ok: false, msg: "Write the exact answer as one reduced fraction." };
@@ -373,6 +433,8 @@ button.ghost:disabled{opacity:.45;cursor:default}
       }
       if (ok) return { ok: true };
     }
+    const how = howToWrite(p, t);
+    if (how) return { ok: false, msg: how };
     if (type === "point" && !parsePoint(t)) return { ok: false, msg: "Write it as an ordered pair, like (2, −3)." };
     if (type === "interval" && !parseInterval(t)) return { ok: false, msg: "Use interval notation, like (−∞, 4] or [−2, 5)." };
     if (type === "expr" && p.lhs && stripLhs(t, p) == null) return { ok: false, msg: "Start your answer with " + p.lhs + " =" };
@@ -384,11 +446,14 @@ button.ghost:disabled{opacity:.45;cursor:default}
 })(this);
 </script>
 <script>
-const DATA = {"lesson":"L2.2","title":"Slope as Rate of Change","howto":"Type slopes as fractions or whole numbers, like −3/2. If the slope is undefined, type undefined.","problems":[{"level":"core","q":"Find the slope of the line through **(2, −5)** and **(5, 13)**.","type":"num","answer":"6","placeholder":"m = ?","hints":["m = (y₂ − y₁)/(x₂ − x₁).","Rise: 13 − (−5). Run: 5 − 2.","18/3."],"solution":["m = (13 − (−5))/(5 − 2).","= 18/3.","**m = 6**"],"reject":["1/6","8/3"]},{"level":"core","q":"Find the slope of the line through **(−3, 19)** and **(2, −6)**.","type":"num","answer":"-5","placeholder":"m = ?","hints":["m = (y₂ − y₁)/(x₂ − x₁). Keep the points in the same order on top and bottom.","Rise: −6 − 19 = −25. Run: 2 − (−3) = 5.","−25/5."],"solution":["m = (−6 − 19)/(2 − (−3)).","= −25/5.","**m = −5**"],"reject":["5","-25"]},{"level":"core","q":"A line has slope **−5**. Which describes the line?","type":"choice","answer":"D","choices":["Rises from left to right (increasing)","Horizontal (constant)","Vertical (not a function)","Falls from left to right (decreasing)"],"hints":["The sign of the slope tells you the direction of the line.","m > 0 rises from left to right; m \u003c 0 falls from left to right.","−5 is negative."],"solution":["m = −5 is less than 0.","A negative slope means the line falls from left to right.","**Falls from left to right (decreasing)**"],"reject":["A","B"]},{"level":"core","q":"Find the slope of the line through **(−3, 4)** and **(5, 4)**.","type":"num","answer":"0","placeholder":"m = ?","hints":["Look at the y-values. What do you notice?","Rise: 4 − 4 = 0.","0 divided by any nonzero number is 0."],"solution":["m = (4 − 4)/(5 − (−3)) = 0/8.","The line is horizontal.","**m = 0**"],"reject":["8","1"]},{"level":"core","q":"Find the slope of the line through **(−4, 3)** and **(−4, 9)**. Type **undefined** if it has no slope.","type":"text","answer":"undefined","accept":["undef","no slope","does not exist"],"hints":["Look at the x-values. What do you notice?","Run: −4 − (−4) = 0.","Can you divide by 0?"],"solution":["m = (9 − 3)/(−4 − (−4)) = 6/0.","Division by 0 is undefined. The line is vertical.","**Undefined**"],"reject":["0","6"]},{"level":"core","q":"A candle is **30 cm** tall. After burning for **4 hours**, it is **18 cm** tall. What is the rate of change in **cm per hour**?","type":"num","answer":"-3","placeholder":"cm per hour","hints":["Rate of change = change in height ÷ change in hours.","Points (hours, cm): (0, 30) and (4, 18).","The candle is getting SHORTER, so the rate is negative."],"solution":["Rate = (18 − 30)/(4 − 0).","= −12/4.","**−3 cm per hour**"],"reject":["3","-12"]},{"level":"challenge","q":"Find the slope of the line through **(−5, −2)** and **(−1, −8)**.","type":"num","answer":"-3/2","placeholder":"m = ?","hints":["m = (y₂ − y₁)/(x₂ − x₁).","Rise: −8 − (−2) = −6. Run: −1 − (−5) = 4.","Simplify −6/4."],"solution":["m = (−8 − (−2))/(−1 − (−5)).","= −6/4.","**m = −3/2**"],"reject":["3/2","-2/3"]},{"level":"challenge","q":"Find **k** so that the line through **(2, k)** and **(5, 11)** has slope **3**.","type":"num","answer":"2","placeholder":"k = ?","hints":["Set up the slope formula with k in it.","(11 − k)/(5 − 2) = 3.","(11 − k)/3 = 3, so 11 − k = 9."],"solution":["(11 − k)/3 = 3.","11 − k = 9.","**k = 2**"],"reject":["20","-2"]},{"level":"challenge","q":"A line passes through **(−6, 2)** and **(−6, −5)**. Which gives its slope and its equation?","type":"choice","answer":"A","choices":["Slope undefined; x = −6","Slope 0; x = −6","Slope 0; y = −6","Slope undefined; y = −6"],"hints":["Compute the slope: (−5 − 2)/(−6 − (−6)).","The run is 0, so the slope is −7/0.","Every point on the line has the same x-value."],"solution":["m = (−5 − 2)/(−6 − (−6)) = −7/0, which is undefined.","The line is vertical, and every point has x = −6.","**Slope undefined; x = −6**"],"reject":["C","B"]},{"level":"challenge","q":"A plant is **14 cm** tall at week **2** and **29 cm** tall at week **7**. What is its growth rate in **cm per week**?","type":"num","answer":"3","placeholder":"cm per week","hints":["Write the data as points: (2, 14) and (7, 29).","Rate = change in height ÷ change in weeks.","(29 − 14)/(7 − 2)."],"solution":["Rate = (29 − 14)/(7 − 2).","= 15/5.","**3 cm per week**"],"reject":["15","1/3"]},{"level":"challenge","q":"A line has slope **−4/3**. Which describes it?","type":"choice","answer":"B","choices":["Falls left to right: down 3 for every 4 to the right","Falls left to right: down 4 for every 3 to the right","Rises left to right: up 4 for every 3 to the right","Rises left to right: up 3 for every 4 to the right"],"hints":["The sign tells you up or down from left to right.","Slope = rise/run. A negative rise means down.","−4/3: down 4 for every 3 to the right."],"solution":["Negative slope: the line falls from left to right.","Rise −4, run 3: down 4, right 3.","**Falls left to right: down 4 for every 3 to the right**"],"reject":["C","A"]},{"level":"challenge","q":"The points **(1, 2)**, **(4, 8)** and **(6, y)** lie on the same line. Find **y**.","type":"num","answer":"12","placeholder":"y = ?","hints":["Find the slope from the first two points.","m = (8 − 2)/(4 − 1) = 2.","The slope from (1, 2) to (6, y) must also be 2: (y − 2)/5 = 2."],"solution":["m = 6/3 = 2.","(y − 2)/(6 − 1) = 2 → y − 2 = 10.","**y = 12**"],"reject":["10","14"]}],"unit":"Unit 2"};
+const DATA = {"lesson":"L2.2","title":"Slope as Rate of Change","howto":"Type slopes as fractions or whole numbers, like −3/2. If the slope is undefined, type undefined.","problems":[{"level":"core","q":"Find the slope of the line through **(2, −5)** and **(5, 13)**.","type":"num","answer":"6","placeholder":"m = ?","hints":["m = (y₂ − y₁)/(x₂ − x₁).","Rise: 13 − (−5). Run: 5 − 2.","18/3."],"solution":["m = (13 − (−5))/(5 − 2).","= 18/3.","**m = 6**"],"reject":["1/6","8/3"],"qh":"Find the slope of the line through \u003cb>(2, −5)\u003c/b> and \u003cb>(5, 13)\u003c/b>.","hh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">y₂ − y₁\u003c/span>\u003cspan class=\"fd\">x₂ − x₁\u003c/span>\u003c/span>.","Rise: 13 − (−5). Run: 5 − 2.","\u003cspan class=\"fr\">\u003cspan class=\"fn\">18\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>."],"sh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">13 − (−5)\u003c/span>\u003cspan class=\"fd\">5 − 2\u003c/span>\u003c/span>.","= \u003cspan class=\"fr\">\u003cspan class=\"fn\">18\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>.","\u003cb>m = 6\u003c/b>"]},{"level":"core","q":"Find the slope of the line through **(−3, 19)** and **(2, −6)**.","type":"num","answer":"-5","placeholder":"m = ?","hints":["m = (y₂ − y₁)/(x₂ − x₁). Keep the points in the same order on top and bottom.","Rise: −6 − 19 = −25. Run: 2 − (−3) = 5.","−25/5."],"solution":["m = (−6 − 19)/(2 − (−3)).","= −25/5.","**m = −5**"],"reject":["5","-25"],"qh":"Find the slope of the line through \u003cb>(−3, 19)\u003c/b> and \u003cb>(2, −6)\u003c/b>.","hh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">y₂ − y₁\u003c/span>\u003cspan class=\"fd\">x₂ − x₁\u003c/span>\u003c/span>. Keep the points in the same order on top and bottom.","Rise: −6 − 19 = −25. Run: 2 − (−3) = 5.","−\u003cspan class=\"fr\">\u003cspan class=\"fn\">25\u003c/span>\u003cspan class=\"fd\">5\u003c/span>\u003c/span>."],"sh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">−6 − 19\u003c/span>\u003cspan class=\"fd\">2 − (−3)\u003c/span>\u003c/span>.","= −\u003cspan class=\"fr\">\u003cspan class=\"fn\">25\u003c/span>\u003cspan class=\"fd\">5\u003c/span>\u003c/span>.","\u003cb>m = −5\u003c/b>"]},{"level":"core","q":"A line has slope **−5**. Which describes the line?","type":"choice","answer":"D","choices":["Rises from left to right (increasing)","Horizontal (constant)","Vertical (not a function)","Falls from left to right (decreasing)"],"hints":["The sign of the slope tells you the direction of the line.","m > 0 rises from left to right; m \u003c 0 falls from left to right.","−5 is negative."],"solution":["m = −5 is less than 0.","A negative slope means the line falls from left to right.","**Falls from left to right (decreasing)**"],"reject":["A","B"],"qh":"A line has slope \u003cb>−5\u003c/b>. Which describes the line?","ch":["Rises from left to right (increasing)","Horizontal (constant)","Vertical (not a function)","Falls from left to right (decreasing)"],"hh":["The sign of the slope tells you the direction of the line.","m &gt; 0 rises from left to right\u003cbr class=\"sb\">m &lt; 0 falls from left to right.","−5 is negative."],"sh":["m = −5 is less than 0.","A negative slope means the line falls from left to right.","\u003cb>Falls from left to right (decreasing)\u003c/b>"]},{"level":"core","q":"Find the slope of the line through **(−3, 4)** and **(5, 4)**.","type":"num","answer":"0","placeholder":"m = ?","hints":["Look at the y-values. What do you notice?","Rise: 4 − 4 = 0.","0 divided by any nonzero number is 0."],"solution":["m = (4 − 4)/(5 − (−3)) = 0/8.","The line is horizontal.","**m = 0**"],"reject":["8","1"],"qh":"Find the slope of the line through \u003cb>(−3, 4)\u003c/b> and \u003cb>(5, 4)\u003c/b>.","hh":["Look at the y-values. What do you notice?","Rise: 4 − 4 = 0.","0 divided by any nonzero number is 0."],"sh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">4 − 4\u003c/span>\u003cspan class=\"fd\">5 − (−3)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= \u003cspan class=\"fr\">\u003cspan class=\"fn\">0\u003c/span>\u003cspan class=\"fd\">8\u003c/span>\u003c/span>.","The line is horizontal.","\u003cb>m = 0\u003c/b>"]},{"level":"core","q":"Find the slope of the line through **(−4, 3)** and **(−4, 9)**. Type **undefined** if it has no slope.","type":"text","answer":"undefined","accept":["undef","no slope","does not exist"],"hints":["Look at the x-values. What do you notice?","Run: −4 − (−4) = 0.","Can you divide by 0?"],"solution":["m = (9 − 3)/(−4 − (−4)) = 6/0.","Division by 0 is undefined. The line is vertical.","**Undefined**"],"reject":["0","6"],"qh":"Find the slope of the line through \u003cb>(−4, 3)\u003c/b> and \u003cb>(−4, 9)\u003c/b>. Type \u003cb>undefined\u003c/b> if it has no slope.","hh":["Look at the x-values. What do you notice?","Run: −4 − (−4) = 0.","Can you divide by 0?"],"sh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">9 − 3\u003c/span>\u003cspan class=\"fd\">−4 − (−4)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= \u003cspan class=\"fr\">\u003cspan class=\"fn\">6\u003c/span>\u003cspan class=\"fd\">0\u003c/span>\u003c/span>.","Division by 0 is undefined. The line is vertical.","\u003cb>Undefined\u003c/b>"]},{"level":"core","q":"A candle is **30 cm** tall. After burning for **4 hours**, it is **18 cm** tall. What is the rate of change in **cm per hour**?","type":"num","answer":"-3","placeholder":"cm per hour","hints":["Rate of change = change in height ÷ change in hours.","Points (hours, cm): (0, 30) and (4, 18).","The candle is getting SHORTER, so the rate is negative."],"solution":["Rate = (18 − 30)/(4 − 0).","= −12/4.","**−3 cm per hour**"],"reject":["3","-12"],"qh":"A candle is \u003cb>30 cm\u003c/b> tall. After burning for \u003cb>4 hours\u003c/b>, it is \u003cb>18 cm\u003c/b> tall. What is the rate of change in \u003cb>cm per hour\u003c/b>?","hh":["Rate of change = change in height ÷ change in hours.","Points (hours, cm): (0, 30) and (4, 18).","The candle is getting SHORTER, so the rate is negative."],"sh":["Rate = \u003cspan class=\"fr\">\u003cspan class=\"fn\">18 − 30\u003c/span>\u003cspan class=\"fd\">4 − 0\u003c/span>\u003c/span>.","= −\u003cspan class=\"fr\">\u003cspan class=\"fn\">12\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>.","\u003cb>−3 cm per hour\u003c/b>"]},{"level":"challenge","q":"Find the slope of the line through **(−5, −2)** and **(−1, −8)**.","type":"num","answer":"-3/2","placeholder":"m = ?","hints":["m = (y₂ − y₁)/(x₂ − x₁).","Rise: −8 − (−2) = −6. Run: −1 − (−5) = 4.","Simplify −6/4."],"solution":["m = (−8 − (−2))/(−1 − (−5)).","= −6/4.","**m = −3/2**"],"reject":["3/2","-2/3"],"qh":"Find the slope of the line through \u003cb>(−5, −2)\u003c/b> and \u003cb>(−1, −8)\u003c/b>.","hh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">y₂ − y₁\u003c/span>\u003cspan class=\"fd\">x₂ − x₁\u003c/span>\u003c/span>.","Rise: −8 − (−2) = −6. Run: −1 − (−5) = 4.","Simplify −\u003cspan class=\"fr\">\u003cspan class=\"fn\">6\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>."],"sh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">−8 − (−2)\u003c/span>\u003cspan class=\"fd\">−1 − (−5)\u003c/span>\u003c/span>.","= −\u003cspan class=\"fr\">\u003cspan class=\"fn\">6\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>.","\u003cb>m = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">3\u003c/span>\u003cspan class=\"fd\">2\u003c/span>\u003c/span>\u003c/b>"]},{"level":"challenge","q":"Find **k** so that the line through **(2, k)** and **(5, 11)** has slope **3**.","type":"num","answer":"2","placeholder":"k = ?","hints":["Set up the slope formula with k in it.","(11 − k)/(5 − 2) = 3.","(11 − k)/3 = 3, so 11 − k = 9."],"solution":["(11 − k)/3 = 3.","11 − k = 9.","**k = 2**"],"reject":["20","-2"],"qh":"Find \u003cb>k\u003c/b> so that the line through \u003cb>(2, k)\u003c/b> and \u003cb>(5, 11)\u003c/b> has slope \u003cb>3\u003c/b>.","hh":["Set up the slope formula with k in it.","\u003cspan class=\"fr\">\u003cspan class=\"fn\">11 − k\u003c/span>\u003cspan class=\"fd\">5 − 2\u003c/span>\u003c/span> = 3.","\u003cspan class=\"fr\">\u003cspan class=\"fn\">11 − k\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span> = 3, so 11 − k = 9."],"sh":["\u003cspan class=\"fr\">\u003cspan class=\"fn\">11 − k\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span> = 3.","11 − k = 9.","\u003cb>k = 2\u003c/b>"]},{"level":"challenge","q":"A line passes through **(−6, 2)** and **(−6, −5)**. Which gives its slope and its equation?","type":"choice","answer":"A","choices":["Slope undefined; x = −6","Slope 0; x = −6","Slope 0; y = −6","Slope undefined; y = −6"],"hints":["Compute the slope: (−5 − 2)/(−6 − (−6)).","The run is 0, so the slope is −7/0.","Every point on the line has the same x-value."],"solution":["m = (−5 − 2)/(−6 − (−6)) = −7/0, which is undefined.","The line is vertical, and every point has x = −6.","**Slope undefined; x = −6**"],"reject":["C","B"],"qh":"A line passes through \u003cb>(−6, 2)\u003c/b> and \u003cb>(−6, −5)\u003c/b>. Which gives its slope and its equation?","ch":["Slope undefined; x = −6","Slope 0\u003cbr class=\"sb\">x = −6","Slope 0\u003cbr class=\"sb\">y = −6","Slope undefined; y = −6"],"hh":["Compute the slope: \u003cspan class=\"fr\">\u003cspan class=\"fn\">−5 − 2\u003c/span>\u003cspan class=\"fd\">−6 − (−6)\u003c/span>\u003c/span>.","The run is 0, so the slope is −\u003cspan class=\"fr\">\u003cspan class=\"fn\">7\u003c/span>\u003cspan class=\"fd\">0\u003c/span>\u003c/span>.","Every point on the line has the same x-value."],"sh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">−5 − 2\u003c/span>\u003cspan class=\"fd\">−6 − (−6)\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −\u003cspan class=\"fr\">\u003cspan class=\"fn\">7\u003c/span>\u003cspan class=\"fd\">0\u003c/span>\u003c/span>, which is undefined.","The line is vertical, and every point has x = −6.","\u003cb>Slope undefined; x = −6\u003c/b>"]},{"level":"challenge","q":"A plant is **14 cm** tall at week **2** and **29 cm** tall at week **7**. What is its growth rate in **cm per week**?","type":"num","answer":"3","placeholder":"cm per week","hints":["Write the data as points: (2, 14) and (7, 29).","Rate = change in height ÷ change in weeks.","(29 − 14)/(7 − 2)."],"solution":["Rate = (29 − 14)/(7 − 2).","= 15/5.","**3 cm per week**"],"reject":["15","1/3"],"qh":"A plant is \u003cb>14 cm\u003c/b> tall at week \u003cb>2\u003c/b> and \u003cb>29 cm\u003c/b> tall at week \u003cb>7\u003c/b>. What is its growth rate in \u003cb>cm per week\u003c/b>?","hh":["Write the data as points: (2, 14) and (7, 29).","Rate = change in height ÷ change in weeks.","\u003cspan class=\"fr\">\u003cspan class=\"fn\">29 − 14\u003c/span>\u003cspan class=\"fd\">7 − 2\u003c/span>\u003c/span>."],"sh":["Rate = \u003cspan class=\"fr\">\u003cspan class=\"fn\">29 − 14\u003c/span>\u003cspan class=\"fd\">7 − 2\u003c/span>\u003c/span>.","= \u003cspan class=\"fr\">\u003cspan class=\"fn\">15\u003c/span>\u003cspan class=\"fd\">5\u003c/span>\u003c/span>.","\u003cb>3 cm per week\u003c/b>"]},{"level":"challenge","q":"A line has slope **−4/3**. Which describes it?","type":"choice","answer":"B","choices":["Falls left to right: down 3 for every 4 to the right","Falls left to right: down 4 for every 3 to the right","Rises left to right: up 4 for every 3 to the right","Rises left to right: up 3 for every 4 to the right"],"hints":["The sign tells you up or down from left to right.","Slope = rise/run. A negative rise means down.","−4/3: down 4 for every 3 to the right."],"solution":["Negative slope: the line falls from left to right.","Rise −4, run 3: down 4, right 3.","**Falls left to right: down 4 for every 3 to the right**"],"reject":["C","A"],"qh":"A line has slope \u003cb>−\u003cspan class=\"fr\">\u003cspan class=\"fn\">4\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>\u003c/b>. Which describes it?","ch":["Falls left to right: down 3 for every 4 to the right","Falls left to right: down 4 for every 3 to the right","Rises left to right: up 4 for every 3 to the right","Rises left to right: up 3 for every 4 to the right"],"hh":["The sign tells you up or down from left to right.","Slope = \u003cspan class=\"fr\">\u003cspan class=\"fn\">rise\u003c/span>\u003cspan class=\"fd\">run\u003c/span>\u003c/span>. A negative rise means down.","−\u003cspan class=\"fr\">\u003cspan class=\"fn\">4\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>: down 4 for every 3 to the right."],"sh":["Negative slope: the line falls from left to right.","Rise −4, run 3: down 4, right 3.","\u003cb>Falls left to right: down 4 for every 3 to the right\u003c/b>"]},{"level":"challenge","q":"The points **(1, 2)**, **(4, 8)** and **(6, y)** lie on the same line. Find **y**.","type":"num","answer":"12","placeholder":"y = ?","hints":["Find the slope from the first two points.","m = (8 − 2)/(4 − 1) = 2.","The slope from (1, 2) to (6, y) must also be 2: (y − 2)/5 = 2."],"solution":["m = 6/3 = 2.","(y − 2)/(6 − 1) = 2 → y − 2 = 10.","**y = 12**"],"reject":["10","14"],"qh":"The points \u003cb>(1, 2)\u003c/b>, \u003cb>(4, 8)\u003c/b> and \u003cb>(6, y)\u003c/b> lie on the same line. Find \u003cb>y\u003c/b>.","hh":["Find the slope from the first two points.","m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">8 − 2\u003c/span>\u003cspan class=\"fd\">4 − 1\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 2.","The slope from (1, 2) to (6, y) must also be 2: \u003cspan class=\"fr\">\u003cspan class=\"fn\">y − 2\u003c/span>\u003cspan class=\"fd\">5\u003c/span>\u003c/span> = 2."],"sh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">6\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 2.","\u003cspan class=\"fr\">\u003cspan class=\"fn\">y − 2\u003c/span>\u003cspan class=\"fd\">6 − 1\u003c/span>\u003c/span> = 2\u003cbr class=\"sb\">→ y − 2 = 10.","\u003cb>y = 12\u003c/b>"]}],"unit":"Unit 2"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>");
 const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} } };
+
+// the lesson list exists only on the shared site; the copy in a unit's Practice folder (Lx.y_Practice.html) has none
+if (/^https?:$/.test(location.protocol) && !/_Practice\.html$/.test(location.pathname)) $("all").style.visibility = "visible";
 
 // theme: dark unless the viewer picked light
 function applyTheme(t){ if(t==="light") document.documentElement.dataset.theme="light"; else delete document.documentElement.dataset.theme; $("theme").textContent = t==="light" ? "Dark mode" : "Light mode"; }
@@ -419,11 +484,11 @@ function show(){
   $("lvl").textContent = level==="core" ? "Core" : "Challenge ★";
   const n = pools[level].filter(p => solved.has(idOf(p))).length;
   $("progress").textContent = "Problem " + ((pos[level] % list.length)+1) + " of " + list.length + " · " + n + " solved";
-  $("q").innerHTML = md(cur.q);
+  $("q").innerHTML = cur.qh || md(cur.q);
   const isChoice = cur.type === "choice";
   $("choices").hidden = !isChoice; $("typed").hidden = isChoice;
   if (isChoice) {
-    $("choices").innerHTML = cur.choices.map((c,i) => { const L = "ABCDEF"[i]; return '<label class="choice"><input type="radio" name="ch" value="'+L+'"><span><b>'+L+'.</b> '+md(c)+'</span></label>'; }).join("");
+    $("choices").innerHTML = cur.choices.map((c,i) => { const L = "ABCDEF"[i]; return '<label class="choice"><input type="radio" name="ch" value="'+L+'"><span>'+(cur.ch ? cur.ch[i] : md(c))+'</span></label>'; }).join("");
   } else { $("ans").value = ""; $("ans").placeholder = cur.placeholder || ""; }
   $("fb").textContent = ""; $("fb").className = "fb"; $("hints").innerHTML = ""; $("sol").hidden = true;
   updateButtons();
@@ -439,12 +504,12 @@ function updateButtons(){
 function addHint(){
   if (hintsShown >= (cur.hints||[]).length) return;
   const h = cur.hints[hintsShown++];
-  $("hints").insertAdjacentHTML("beforeend", '<div class="hint"><span class="n">Hint ' + hintsShown + '</span>' + md(h) + '</div>');
+  $("hints").insertAdjacentHTML("beforeend", '<div class="hint"><span class="n">Hint ' + hintsShown + '</span>' + (cur.hh ? cur.hh[hintsShown - 1] : md(h)) + '</div>');
   updateButtons();
 }
 function showSol(){
   $("sol").hidden = false;
-  $("sol").innerHTML = '<span class="n">Worked solution</span><ol>' + cur.solution.map(s => "<li>" + md(s) + "</li>").join("") + "</ol>";
+  $("sol").innerHTML = '<span class="n">Worked solution</span><ol>' + cur.solution.map((s, k) => "<li>" + (cur.sh ? cur.sh[k] : md(s)) + "</li>").join("") + "</ol>";
   updateButtons();
 }
 $("hintBtn").onclick = addHint;

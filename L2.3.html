@@ -73,11 +73,27 @@ button.ghost:disabled{opacity:.45;cursor:default}
 .progress{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 @media (max-width:420px){.q{font-size:18px}h1{font-size:24px}}
 @media (prefers-reduced-motion:no-preference){.card.pop{animation:pop .25s ease}@keyframes pop{from{transform:scale(.985)}to{transform:none}}}
+/* mathfmt v1 */
+.fr{display:inline-block;text-indent:0;vertical-align:middle;text-align:center;line-height:1.1;margin:0 .08em;font-size:.94em;white-space:nowrap}
+.fr>.fn,.fr>.fd{display:block;padding:0 .16em}
+.fr>.fn{border-bottom:.07em solid currentColor;padding-bottom:.05em}
+.fr>.fd{padding-top:.06em}
+sup .fr,sub .fr{font-size:.9em;line-height:1}
+.fr .fr{font-size:.92em}
+.rd{display:inline-block;text-indent:0;white-space:nowrap;vertical-align:baseline;line-height:1}
+.rd>.ri{display:inline-block;font-size:.58em;vertical-align:.95em;margin-right:-.5em;line-height:1}
+.rd>svg{display:inline-block;width:.58em;height:1.06em;vertical-align:-.2em;overflow:visible}
+.rd>.rc{display:inline-block;border-top:.07em solid currentColor;padding:.06em .08em 0 .04em;line-height:1;vertical-align:baseline}
+.rd>.rc.e{min-width:.55em}
+.rd.t>svg{height:2.3em;vertical-align:-.95em}
+.rd.t>.ri{vertical-align:2em}
+.rd.t>.rc{vertical-align:middle}
+br.sb+.sq{display:inline-block;width:1.4em}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a href="index.html">← All lessons</a><button class="theme" id="theme" type="button">Light mode</button></div>
+  <div class="top"><a href="index.html" id="all" style="visibility:hidden">← All lessons</a><button class="theme" id="theme" type="button">Light mode</button></div>
   <header>
     <div class="eyebrow" id="eyebrow"></div>
     <h1 id="title"></h1>
@@ -121,6 +137,7 @@ button.ghost:disabled{opacity:.45;cursor:default}
   function clean(s) {
     return String(s).replace(/[−–—]/g, "-").replace(/×|·/g, "*").replace(/÷/g, "/")
       .replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/⁴/g, "^4")
+      .replace(/[⁵⁶⁷⁸⁹]/g, c => "^" + (5 + "⁵⁶⁷⁸⁹".indexOf(c)))
       .replace(/∞/g, "inf").replace(/infinity/gi, "inf");
   }
 
@@ -344,8 +361,50 @@ button.ghost:disabled{opacity:.45;cursor:default}
     return c;
   }
 
+  // Dec 26: what a student may type around the answer. Each step runs only on an item that has the field in its data.
+  function tidy(p, t) {
+    const bare = s => s.replace(/\s+/g, "").toLowerCase();
+    if (p.brackets) t = t.replace(/\[/g, "(").replace(/\]/g, ")");
+    if (p.cubeSign) t = t.replace(/³\s*√/g, "∛");
+    if (p.units) t = t.replace(new RegExp("\\s*\\b(?:" + p.units.join("|") + ")\\s*\\.?$", "i"), "").replace(new RegExp("([0-9)])(?:" + p.units.join("|") + ")$", "i"), "$1");
+    if (p.excluded) t = t.replace(/\bx\s*≠/gi, " ");
+    if (p.only) t = t.replace(/\s+only\s*\.?$/i, "");
+    if (p.listHelp) t = t.replace(/^\s*both\b/i, "").replace(/&/g, ",");
+    if (p.tail) t = t.replace(/\s*,?\s*(?:for\s+)?x\s*(?:≥|>=)\s*0\s*$/i, "");
+    if (p.names) { const k = t.indexOf("="); if (k > 0 && p.names.some(n => bare(n) === bare(t.slice(0, k)))) t = t.slice(k + 1); }
+    if (p.oneFraction) { const m = /^\(([^()]+)\)\/(\d+)$/.exec(clean(t)), c = m && parseComplex(m[1]); if (c) t = c[0] + "/" + m[2] + (/^[+-]/.test(c[1]) ? "" : "+") + c[1] + "/" + m[2] + "i"; }
+    return t.trim();
+  }
+
+  // true when a radical in the typed answer still holds a square (or cube) factor or a fraction, or stands in a denominator
+  function unsimplified(s) {
+    const c = clean(s).toLowerCase().replace(/sqrt/g, "√").replace(/cbrt/g, "∛");
+    if (/\/[√∛]/.test(c) || /\/\([^()]*[√∛]/.test(c)) return true;
+    const re = /([√∛])(?:\(((?:[^()]|\([^()]*\))*)\)|(\d+))/g; let m;
+    while ((m = re.exec(c))) {
+      const n = m[1] === "√" ? 2 : 3, arg = m[2] != null ? m[2] : m[3];
+      if (arg.includes("/")) return true;
+      const pow = {}; let k = 1;
+      for (const x of arg.matchAll(/(\d+|[a-z])(?:\^\(?(\d+)\)?)?/g)) { const e = +(x[2] || 1); if (/\d/.test(x[1])) k *= Math.pow(+x[1], e); else pow[x[1]] = (pow[x[1]] || 0) + e; }
+      if (Object.values(pow).some(e => e >= n)) return true;
+      for (let f = 2; Math.pow(f, n) <= k; f++) if (k % Math.pow(f, n) === 0) return true;
+    }
+    return false;
+  }
+  const MORE = "This can be simplified more.";
+
+  // a wrong answer that is only written in a way the page cannot read gets a message that helps
+  function howToWrite(p, t) {
+    const c = clean(t).toLowerCase(), ans = clean(p.answer);
+    if (/(?:sqrt|cbrt)[0-9a-z]/.test(c) || (/[√∛]\([^()]*[a-z]/.test(ans) && /[√∛]\d+[a-z]/.test(c))) return "Put the radicand in parentheses.";
+    if (p.simplest && /\^\d+\s+\d/.test(t)) return "Write the number in front of the variable.";
+    if (p.listHelp && (/^\(.*,.*\)$/.test(c) || (!/[,;]/.test(c) && (c.match(/=/g) || []).length > 1))) return "Separate the answers with a comma, no parentheses.";
+    if (p.exact && /^-?\d*\.\d+$/.test(c) && Math.abs(+c - num(ans)) < 0.005) return "Give the exact fraction.";
+    return "";
+  }
+
   function check(p, typed) {
-    let t = String(typed || "").trim();
+    let t = tidy(p, String(typed || "").trim());
     if ((p.type || "num") === "num") t = t.replace(/(\d)\s*[xX]\s*10\s*\^/g, "$1*10^");
     if (!t) return { ok: false, msg: "Type an answer first.", empty: true };
     const noStar = clean(t).replace(/([^*])\*(?=[(a-z√∛])/gi, "$1"); // (x+2)*(x+5) is the same form as (x+2)(x+5)
@@ -365,6 +424,7 @@ button.ghost:disabled{opacity:.45;cursor:default}
       else if (type === "complex") ok = sameComplex(t, ans, p) || sameComplex(prepNum(t), prepNum(ans), p);
       else if (type === "choice") ok = norm(t) === norm(ans);
       else if (type === "text") ok = norm(t) === norm(ans);
+      if (ok && ((p.simplest && unsimplified(t)) || (p.more || []).some(f => new RegExp(f, "i").test(clean(t))))) return { ok: false, msg: MORE };
       if (ok && p.reduced) { // signs and parentheses aside, it must be whole/whole, exactly equal to the key, in lowest terms
         const F = s => /^(\d+)\/(\d+)$/.exec(clean(prepNum(s)).replace(/[-+()]/g, "")), m = F(t), k = F(ans);
         if (!m) return { ok: false, msg: "Write the exact answer as one reduced fraction." };
@@ -373,6 +433,8 @@ button.ghost:disabled{opacity:.45;cursor:default}
       }
       if (ok) return { ok: true };
     }
+    const how = howToWrite(p, t);
+    if (how) return { ok: false, msg: how };
     if (type === "point" && !parsePoint(t)) return { ok: false, msg: "Write it as an ordered pair, like (2, −3)." };
     if (type === "interval" && !parseInterval(t)) return { ok: false, msg: "Use interval notation, like (−∞, 4] or [−2, 5)." };
     if (type === "expr" && p.lhs && stripLhs(t, p) == null) return { ok: false, msg: "Start your answer with " + p.lhs + " =" };
@@ -384,11 +446,14 @@ button.ghost:disabled{opacity:.45;cursor:default}
 })(this);
 </script>
 <script>
-const DATA = {"lesson":"L2.3","title":"Forms of Linear Equations","howto":"Type equations in slope-intercept form starting with y =, like y = −2x + 3. Fractions are fine: y = (2/3)x + 1.","problems":[{"level":"core","q":"Write the equation of the line with slope **−8** and y-intercept **13**.","type":"expr","answer":"y=-8x+13","lhs":"y","placeholder":"y = mx + b","hints":["Slope-intercept form is y = mx + b.","m is the slope and b is the y-intercept.","m = −8 and b = 13."],"solution":["y = mx + b with m = −8, b = 13.","Substitute.","**y = −8x + 13**"],"reject":["y=13x-8","y=8x+13"]},{"level":"core","q":"Write the line through **(4, 3)** with slope **7** in slope-intercept form.","type":"expr","answer":"y=7x-25","lhs":"y","placeholder":"y = mx + b","hints":["Start with point-slope form: y − y₁ = m(x − x₁).","y − 3 = 7(x − 4).","Distribute, then add 3 to both sides."],"solution":["y − 3 = 7(x − 4).","y − 3 = 7x − 28.","**y = 7x − 25**"],"reject":["y=7x-31","y=7x+3"]},{"level":"core","q":"Write the line through **(2, 1)** and **(5, 28)** in slope-intercept form.","type":"expr","answer":"y=9x-17","lhs":"y","placeholder":"y = mx + b","hints":["Find the slope first.","m = (28 − 1)/(5 − 2) = 9.","Use point-slope with (2, 1): y − 1 = 9(x − 2)."],"solution":["m = 27/3 = 9.","y − 1 = 9(x − 2) → y = 9x − 18 + 1.","**y = 9x − 17**"],"reject":["y=9x+1","y=(1/9)x+7/9"]},{"level":"core","q":"Write **2x + 5y = 15** in slope-intercept form.","type":"expr","answer":"y=-(2/5)x+3","lhs":"y","placeholder":"y = mx + b","hints":["Get the y term alone: subtract 2x from both sides.","5y = −2x + 15.","Divide EVERY term by 5."],"solution":["5y = −2x + 15.","y = (−2x + 15)/5.","**y = −(2/5)x + 3**"],"reject":["y=-2x+15","y=(2/5)x+3"]},{"level":"core","q":"Which is the **point-slope** form of the line through **(−1, 4)** with slope **5**?","type":"choice","answer":"C","choices":["y + 4 = 5(x − 1)","y = 5x + 4","y − 4 = 5(x + 1)","y − 4 = 5(x − 1)"],"hints":["Point-slope form: y − y₁ = m(x − x₁).","Here x₁ = −1 and y₁ = 4.","x − (−1) becomes x + 1."],"solution":["y − 4 = 5(x − (−1)).","x − (−1) = x + 1.","**y − 4 = 5(x + 1)**"],"reject":["A","D"]},{"level":"core","q":"Write **y = (2/5)x − 3** in standard form **Ax + By = C** with integers and **A ≥ 0**.","type":"choice","answer":"D","choices":["2x + 5y = −15","2x − 5y = 3","2x − 5y = −15","2x − 5y = 15"],"hints":["Multiply every term by 5 to clear the fraction.","5y = 2x − 15.","Move the x term to the left side, then make A positive."],"solution":["× 5: 5y = 2x − 15.","Subtract 2x: −2x + 5y = −15. Multiply by −1 so A ≥ 0.","**2x − 5y = 15**"],"reject":["C","B"]},{"level":"challenge","q":"Write **y = −(3/4)x + 1/2** in standard form **Ax + By = C** with integers and **A ≥ 0**.","type":"choice","answer":"A","choices":["3x + 4y = 2","4x + 3y = 2","3x − 4y = −2","3x + 4y = 1"],"hints":["Multiply every term by the LCD of 4 and 2.","× 4: 4y = −3x + 2.","Add 3x to both sides."],"solution":["× 4 (LCD): 4y = −3x + 2.","Add 3x: 3x + 4y = 2.","**3x + 4y = 2**"],"reject":["D","C"]},{"level":"challenge","q":"Write the line through **(−4, 9)** and **(8, −6)** in slope-intercept form.","type":"expr","answer":"y=-(5/4)x+4","lhs":"y","placeholder":"y = mx + b","hints":["Find the slope: m = (−6 − 9)/(8 − (−4)).","m = −15/12 = −5/4.","y − 9 = −(5/4)(x + 4). Distribute and add 9."],"solution":["m = −15/12 = −5/4.","y − 9 = −(5/4)(x + 4) → y = −(5/4)x − 5 + 9.","**y = −(5/4)x + 4**"],"reject":["y=-(5/4)x+14","y=(5/4)x+14"]},{"level":"challenge","q":"Write the line through **(−3, −1)** with slope **2/3** in slope-intercept form.","type":"expr","answer":"y=(2/3)x+1","lhs":"y","placeholder":"y = mx + b","hints":["Point-slope: y − (−1) = (2/3)(x − (−3)).","y + 1 = (2/3)(x + 3).","(2/3)(x + 3) = (2/3)x + 2."],"solution":["y + 1 = (2/3)(x + 3).","y + 1 = (2/3)x + 2.","**y = (2/3)x + 1**"],"reject":["y=(2/3)x+3","y=(2/3)x-1"]},{"level":"challenge","q":"What is the **y-intercept** of the line **3x − 2y = 18**? Type just the number b.","type":"num","answer":"-9","placeholder":"b = ?","hints":["Rewrite the equation in slope-intercept form y = mx + b.","Subtract 3x: −2y = −3x + 18.","Divide EVERY term by −2, then read off b."],"solution":["−2y = −3x + 18.","y = (3/2)x − 9.","**b = −9**"],"reject":["9","6"]},{"level":"challenge","q":"A gym's total cost is **$145** after **3 months** and **$265** after **7 months**. The cost is linear. Write the cost **C** as a function of months **m** in slope-intercept form.","type":"expr","answer":"C=30m+55","lhs":"C","vars":["m"],"placeholder":"C = …","hints":["Use the points (3, 145) and (7, 265).","Slope = (265 − 145)/(7 − 3) = 30 dollars per month.","C − 145 = 30(m − 3). Solve for C."],"solution":["Slope: 120/4 = 30.","C − 145 = 30(m − 3) → C = 30m − 90 + 145.","**C = 30m + 55**"],"reject":["C=30m+145","C=30m-55"]},{"level":"challenge","q":"Write the line through **(1, 2)** with slope **−2/5** in standard form **Ax + By = C** with integers and **A ≥ 0**.","type":"choice","answer":"B","choices":["2x − 5y = −8","2x + 5y = 12","2x + 5y = 8","5x + 2y = 9"],"hints":["Start with point-slope: y − 2 = −(2/5)(x − 1).","Multiply every term by 5: 5y − 10 = −2(x − 1).","5y − 10 = −2x + 2. Move x to the left and the constant to the right."],"solution":["y − 2 = −(2/5)(x − 1). × 5: 5y − 10 = −2x + 2.","Add 2x and 10: 2x + 5y = 12.","**2x + 5y = 12**"],"reject":["C","D"]}],"unit":"Unit 2"};
+const DATA = {"lesson":"L2.3","title":"Forms of Linear Equations","howto":"Type equations in slope-intercept form starting with y =, like y = −2x + 3. Fractions are fine: y = (2/3)x + 1.","problems":[{"level":"core","q":"Write the equation of the line with slope **−8** and y-intercept **13**.","type":"expr","answer":"y=-8x+13","lhs":"y","placeholder":"y = mx + b","hints":["Slope-intercept form is y = mx + b.","m is the slope and b is the y-intercept.","m = −8 and b = 13."],"solution":["y = mx + b with m = −8, b = 13.","Substitute.","**y = −8x + 13**"],"reject":["y=13x-8","y=8x+13"],"qh":"Write the equation of the line with slope \u003cb>−8\u003c/b> and y-intercept \u003cb>13\u003c/b>.","hh":["Slope-intercept form is y = mx + b.","m is the slope and b is the y-intercept.","m = −8 and b = 13."],"sh":["y = mx + b with m = −8, b = 13.","Substitute.","\u003cb>y = −8x + 13\u003c/b>"]},{"level":"core","q":"Write the line through **(4, 3)** with slope **7** in slope-intercept form.","type":"expr","answer":"y=7x-25","lhs":"y","placeholder":"y = mx + b","hints":["Start with point-slope form: y − y₁ = m(x − x₁).","y − 3 = 7(x − 4).","Distribute, then add 3 to both sides."],"solution":["y − 3 = 7(x − 4).","y − 3 = 7x − 28.","**y = 7x − 25**"],"reject":["y=7x-31","y=7x+3"],"qh":"Write the line through \u003cb>(4, 3)\u003c/b> with slope \u003cb>7\u003c/b> in slope-intercept form.","hh":["Start with point-slope form: y − y₁ = m(x − x₁).","y − 3 = 7(x − 4).","Distribute, then add 3 to both sides."],"sh":["y − 3 = 7(x − 4).","y − 3 = 7x − 28.","\u003cb>y = 7x − 25\u003c/b>"]},{"level":"core","q":"Write the line through **(2, 1)** and **(5, 28)** in slope-intercept form.","type":"expr","answer":"y=9x-17","lhs":"y","placeholder":"y = mx + b","hints":["Find the slope first.","m = (28 − 1)/(5 − 2) = 9.","Use point-slope with (2, 1): y − 1 = 9(x − 2)."],"solution":["m = 27/3 = 9.","y − 1 = 9(x − 2) → y = 9x − 18 + 1.","**y = 9x − 17**"],"reject":["y=9x+1","y=(1/9)x+7/9"],"qh":"Write the line through \u003cb>(2, 1)\u003c/b> and \u003cb>(5, 28)\u003c/b> in slope-intercept form.","hh":["Find the slope first.","m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">28 − 1\u003c/span>\u003cspan class=\"fd\">5 − 2\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 9.","Use point-slope with (2, 1): y − 1 = 9(x − 2)."],"sh":["m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">27\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= 9.","y − 1 = 9(x − 2)\u003cbr class=\"sb\">→ y = 9x − 18 + 1.","\u003cb>y = 9x − 17\u003c/b>"]},{"level":"core","q":"Write **2x + 5y = 15** in slope-intercept form.","type":"expr","answer":"y=-(2/5)x+3","lhs":"y","placeholder":"y = mx + b","hints":["Get the y term alone: subtract 2x from both sides.","5y = −2x + 15.","Divide EVERY term by 5."],"solution":["5y = −2x + 15.","y = (−2x + 15)/5.","**y = −(2/5)x + 3**"],"reject":["y=-2x+15","y=(2/5)x+3"],"qh":"Write \u003cb>2x + 5y = 15\u003c/b> in slope-intercept form.","hh":["Get the y term alone: subtract 2x from both sides.","5y = −2x + 15.","Divide EVERY term by 5."],"sh":["5y = −2x + 15.","y = \u003cspan class=\"fr\">\u003cspan class=\"fn\">−2x + 15\u003c/span>\u003cspan class=\"fd\">5\u003c/span>\u003c/span>.","\u003cb>y = −(\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">5\u003c/span>\u003c/span>)x + 3\u003c/b>"]},{"level":"core","q":"Which is the **point-slope** form of the line through **(−1, 4)** with slope **5**?","type":"choice","answer":"C","choices":["y + 4 = 5(x − 1)","y = 5x + 4","y − 4 = 5(x + 1)","y − 4 = 5(x − 1)"],"hints":["Point-slope form: y − y₁ = m(x − x₁).","Here x₁ = −1 and y₁ = 4.","x − (−1) becomes x + 1."],"solution":["y − 4 = 5(x − (−1)).","x − (−1) = x + 1.","**y − 4 = 5(x + 1)**"],"reject":["A","D"],"qh":"Which is the \u003cb>point-slope\u003c/b> form of the line through \u003cb>(−1, 4)\u003c/b> with slope \u003cb>5\u003c/b>?","ch":["y + 4 = 5(x − 1)","y = 5x + 4","y − 4 = 5(x + 1)","y − 4 = 5(x − 1)"],"hh":["Point-slope form: y − y₁ = m(x − x₁).","Here x₁ = −1 and y₁ = 4.","x − (−1) becomes x + 1."],"sh":["y − 4 = 5(x − (−1)).","x − (−1) = x + 1.","\u003cb>y − 4 = 5(x + 1)\u003c/b>"]},{"level":"core","q":"Write **y = (2/5)x − 3** in standard form **Ax + By = C** with integers and **A ≥ 0**.","type":"choice","answer":"D","choices":["2x + 5y = −15","2x − 5y = 3","2x − 5y = −15","2x − 5y = 15"],"hints":["Multiply every term by 5 to clear the fraction.","5y = 2x − 15.","Move the x term to the left side, then make A positive."],"solution":["× 5: 5y = 2x − 15.","Subtract 2x: −2x + 5y = −15. Multiply by −1 so A ≥ 0.","**2x − 5y = 15**"],"reject":["C","B"],"qh":"Write \u003cb>y = (\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">5\u003c/span>\u003c/span>)x − 3\u003c/b> in standard form \u003cb>Ax + By = C\u003c/b> with integers and \u003cb>A ≥ 0\u003c/b>.","ch":["2x + 5y = −15","2x − 5y = 3","2x − 5y = −15","2x − 5y = 15"],"hh":["Multiply every term by 5 to clear the fraction.","5y = 2x − 15.","Move the x term to the left side, then make A positive."],"sh":["× 5: 5y = 2x − 15.","Subtract 2x: −2x + 5y = −15. Multiply by −1 so A ≥ 0.","\u003cb>2x − 5y = 15\u003c/b>"]},{"level":"challenge","q":"Write **y = −(3/4)x + 1/2** in standard form **Ax + By = C** with integers and **A ≥ 0**.","type":"choice","answer":"A","choices":["3x + 4y = 2","4x + 3y = 2","3x − 4y = −2","3x + 4y = 1"],"hints":["Multiply every term by the LCD of 4 and 2.","× 4: 4y = −3x + 2.","Add 3x to both sides."],"solution":["× 4 (LCD): 4y = −3x + 2.","Add 3x: 3x + 4y = 2.","**3x + 4y = 2**"],"reject":["D","C"],"qh":"Write \u003cb>y = −(\u003cspan class=\"fr\">\u003cspan class=\"fn\">3\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>)x + \u003cspan class=\"fr\">\u003cspan class=\"fn\">1\u003c/span>\u003cspan class=\"fd\">2\u003c/span>\u003c/span>\u003c/b> in standard form \u003cb>Ax + By = C\u003c/b> with integers and \u003cb>A ≥ 0\u003c/b>.","ch":["3x + 4y = 2","4x + 3y = 2","3x − 4y = −2","3x + 4y = 1"],"hh":["Multiply every term by the LCD of 4 and 2.","× 4: 4y = −3x + 2.","Add 3x to both sides."],"sh":["× 4 (LCD): 4y = −3x + 2.","Add 3x: 3x + 4y = 2.","\u003cb>3x + 4y = 2\u003c/b>"]},{"level":"challenge","q":"Write the line through **(−4, 9)** and **(8, −6)** in slope-intercept form.","type":"expr","answer":"y=-(5/4)x+4","lhs":"y","placeholder":"y = mx + b","hints":["Find the slope: m = (−6 − 9)/(8 − (−4)).","m = −15/12 = −5/4.","y − 9 = −(5/4)(x + 4). Distribute and add 9."],"solution":["m = −15/12 = −5/4.","y − 9 = −(5/4)(x + 4) → y = −(5/4)x − 5 + 9.","**y = −(5/4)x + 4**"],"reject":["y=-(5/4)x+14","y=(5/4)x+14"],"qh":"Write the line through \u003cb>(−4, 9)\u003c/b> and \u003cb>(8, −6)\u003c/b> in slope-intercept form.","hh":["Find the slope: m = \u003cspan class=\"fr\">\u003cspan class=\"fn\">−6 − 9\u003c/span>\u003cspan class=\"fd\">8 − (−4)\u003c/span>\u003c/span>.","m = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">15\u003c/span>\u003cspan class=\"fd\">12\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −\u003cspan class=\"fr\">\u003cspan class=\"fn\">5\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>.","y − 9 = −(\u003cspan class=\"fr\">\u003cspan class=\"fn\">5\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>)(x + 4). Distribute and add 9."],"sh":["m = −\u003cspan class=\"fr\">\u003cspan class=\"fn\">15\u003c/span>\u003cspan class=\"fd\">12\u003c/span>\u003c/span>\u003cbr class=\"sb\">\u003cspan class=\"sq\">\u003c/span>= −\u003cspan class=\"fr\">\u003cspan class=\"fn\">5\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>.","y − 9 = −(\u003cspan class=\"fr\">\u003cspan class=\"fn\">5\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>)(x + 4)\u003cbr class=\"sb\">→ y = −(\u003cspan class=\"fr\">\u003cspan class=\"fn\">5\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>)x − 5 + 9.","\u003cb>y = −(\u003cspan class=\"fr\">\u003cspan class=\"fn\">5\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span>)x + 4\u003c/b>"]},{"level":"challenge","q":"Write the line through **(−3, −1)** with slope **2/3** in slope-intercept form.","type":"expr","answer":"y=(2/3)x+1","lhs":"y","placeholder":"y = mx + b","hints":["Point-slope: y − (−1) = (2/3)(x − (−3)).","y + 1 = (2/3)(x + 3).","(2/3)(x + 3) = (2/3)x + 2."],"solution":["y + 1 = (2/3)(x + 3).","y + 1 = (2/3)x + 2.","**y = (2/3)x + 1**"],"reject":["y=(2/3)x+3","y=(2/3)x-1"],"qh":"Write the line through \u003cb>(−3, −1)\u003c/b> with slope \u003cb>\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>\u003c/b> in slope-intercept form.","hh":["Point-slope: y − (−1) = (\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>)(x − (−3)).","y + 1 = (\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>)(x + 3).","(\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>)(x + 3) = (\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>)x + 2."],"sh":["y + 1 = (\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>)(x + 3).","y + 1 = (\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>)x + 2.","\u003cb>y = (\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">3\u003c/span>\u003c/span>)x + 1\u003c/b>"]},{"level":"challenge","q":"What is the **y-intercept** of the line **3x − 2y = 18**? Type just the number b.","type":"num","answer":"-9","placeholder":"b = ?","hints":["Rewrite the equation in slope-intercept form y = mx + b.","Subtract 3x: −2y = −3x + 18.","Divide EVERY term by −2, then read off b."],"solution":["−2y = −3x + 18.","y = (3/2)x − 9.","**b = −9**"],"reject":["9","6"],"qh":"What is the \u003cb>y-intercept\u003c/b> of the line \u003cb>3x − 2y = 18\u003c/b>? Type just the number b.","hh":["Rewrite the equation in slope-intercept form y = mx + b.","Subtract 3x: −2y = −3x + 18.","Divide EVERY term by −2, then read off b."],"sh":["−2y = −3x + 18.","y = (\u003cspan class=\"fr\">\u003cspan class=\"fn\">3\u003c/span>\u003cspan class=\"fd\">2\u003c/span>\u003c/span>)x − 9.","\u003cb>b = −9\u003c/b>"]},{"level":"challenge","q":"A gym's total cost is **$145** after **3 months** and **$265** after **7 months**. The cost is linear. Write the cost **C** as a function of months **m** in slope-intercept form.","type":"expr","answer":"C=30m+55","lhs":"C","vars":["m"],"placeholder":"C = …","hints":["Use the points (3, 145) and (7, 265).","Slope = (265 − 145)/(7 − 3) = 30 dollars per month.","C − 145 = 30(m − 3). Solve for C."],"solution":["Slope: 120/4 = 30.","C − 145 = 30(m − 3) → C = 30m − 90 + 145.","**C = 30m + 55**"],"reject":["C=30m+145","C=30m-55"],"qh":"A gym's total cost is \u003cb>$145\u003c/b> after \u003cb>3 months\u003c/b> and \u003cb>$265\u003c/b> after \u003cb>7 months\u003c/b>. The cost is linear. Write the cost \u003cb>C\u003c/b> as a function of months \u003cb>m\u003c/b> in slope-intercept form.","hh":["Use the points (3, 145) and (7, 265).","Slope = \u003cspan class=\"fr\">\u003cspan class=\"fn\">265 − 145\u003c/span>\u003cspan class=\"fd\">7 − 3\u003c/span>\u003c/span> = 30 dollars per month.","C − 145 = 30(m − 3). Solve for C."],"sh":["Slope: \u003cspan class=\"fr\">\u003cspan class=\"fn\">120\u003c/span>\u003cspan class=\"fd\">4\u003c/span>\u003c/span> = 30.","C − 145 = 30(m − 3)\u003cbr class=\"sb\">→ C = 30m − 90 + 145.","\u003cb>C = 30m + 55\u003c/b>"]},{"level":"challenge","q":"Write the line through **(1, 2)** with slope **−2/5** in standard form **Ax + By = C** with integers and **A ≥ 0**.","type":"choice","answer":"B","choices":["2x − 5y = −8","2x + 5y = 12","2x + 5y = 8","5x + 2y = 9"],"hints":["Start with point-slope: y − 2 = −(2/5)(x − 1).","Multiply every term by 5: 5y − 10 = −2(x − 1).","5y − 10 = −2x + 2. Move x to the left and the constant to the right."],"solution":["y − 2 = −(2/5)(x − 1). × 5: 5y − 10 = −2x + 2.","Add 2x and 10: 2x + 5y = 12.","**2x + 5y = 12**"],"reject":["C","D"],"qh":"Write the line through \u003cb>(1, 2)\u003c/b> with slope \u003cb>−\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">5\u003c/span>\u003c/span>\u003c/b> in standard form \u003cb>Ax + By = C\u003c/b> with integers and \u003cb>A ≥ 0\u003c/b>.","ch":["2x − 5y = −8","2x + 5y = 12","2x + 5y = 8","5x + 2y = 9"],"hh":["Start with point-slope: y − 2 = −(\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">5\u003c/span>\u003c/span>)(x − 1).","Multiply every term by 5: 5y − 10 = −2(x − 1).","5y − 10 = −2x + 2. Move x to the left and the constant to the right."],"sh":["y − 2 = −(\u003cspan class=\"fr\">\u003cspan class=\"fn\">2\u003c/span>\u003cspan class=\"fd\">5\u003c/span>\u003c/span>)(x − 1). × 5: 5y − 10 = −2x + 2.","Add 2x and 10: 2x + 5y = 12.","\u003cb>2x + 5y = 12\u003c/b>"]}],"unit":"Unit 2"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>");
 const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} } };
+
+// the lesson list exists only on the shared site; the copy in a unit's Practice folder (Lx.y_Practice.html) has none
+if (/^https?:$/.test(location.protocol) && !/_Practice\.html$/.test(location.pathname)) $("all").style.visibility = "visible";
 
 // theme: dark unless the viewer picked light
 function applyTheme(t){ if(t==="light") document.documentElement.dataset.theme="light"; else delete document.documentElement.dataset.theme; $("theme").textContent = t==="light" ? "Dark mode" : "Light mode"; }
@@ -419,11 +484,11 @@ function show(){
   $("lvl").textContent = level==="core" ? "Core" : "Challenge ★";
   const n = pools[level].filter(p => solved.has(idOf(p))).length;
   $("progress").textContent = "Problem " + ((pos[level] % list.length)+1) + " of " + list.length + " · " + n + " solved";
-  $("q").innerHTML = md(cur.q);
+  $("q").innerHTML = cur.qh || md(cur.q);
   const isChoice = cur.type === "choice";
   $("choices").hidden = !isChoice; $("typed").hidden = isChoice;
   if (isChoice) {
-    $("choices").innerHTML = cur.choices.map((c,i) => { const L = "ABCDEF"[i]; return '<label class="choice"><input type="radio" name="ch" value="'+L+'"><span><b>'+L+'.</b> '+md(c)+'</span></label>'; }).join("");
+    $("choices").innerHTML = cur.choices.map((c,i) => { const L = "ABCDEF"[i]; return '<label class="choice"><input type="radio" name="ch" value="'+L+'"><span>'+(cur.ch ? cur.ch[i] : md(c))+'</span></label>'; }).join("");
   } else { $("ans").value = ""; $("ans").placeholder = cur.placeholder || ""; }
   $("fb").textContent = ""; $("fb").className = "fb"; $("hints").innerHTML = ""; $("sol").hidden = true;
   updateButtons();
@@ -439,12 +504,12 @@ function updateButtons(){
 function addHint(){
   if (hintsShown >= (cur.hints||[]).length) return;
   const h = cur.hints[hintsShown++];
-  $("hints").insertAdjacentHTML("beforeend", '<div class="hint"><span class="n">Hint ' + hintsShown + '</span>' + md(h) + '</div>');
+  $("hints").insertAdjacentHTML("beforeend", '<div class="hint"><span class="n">Hint ' + hintsShown + '</span>' + (cur.hh ? cur.hh[hintsShown - 1] : md(h)) + '</div>');
   updateButtons();
 }
 function showSol(){
   $("sol").hidden = false;
-  $("sol").innerHTML = '<span class="n">Worked solution</span><ol>' + cur.solution.map(s => "<li>" + md(s) + "</li>").join("") + "</ol>";
+  $("sol").innerHTML = '<span class="n">Worked solution</span><ol>' + cur.solution.map((s, k) => "<li>" + (cur.sh ? cur.sh[k] : md(s)) + "</li>").join("") + "</ol>";
   updateButtons();
 }
 $("hintBtn").onclick = addHint;

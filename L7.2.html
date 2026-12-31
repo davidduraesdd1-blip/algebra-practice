@@ -410,10 +410,10 @@ br.sb+.sq{display:inline-block;width:1.4em}
     if ((p.type || "num") === "num") t = t.replace(/(\d)\s*[xX]\s*10\s*\^/g, "$1*10^");
     if (!t) return { ok: false, msg: "Type an answer first.", empty: true };
     const noStar = clean(t).replace(/([^*])\*(?=[(a-z√∛])/gi, "$1"); // (x+2)*(x+5) is the same form as (x+2)(x+5)
-    const flat = s => s.replace(/\^\((\d+)\)/g, "^$1"), forms = [clean(t), noStar].map(flat); // x^(9) is the same form as x^9
+    const flat = s => s.replace(/\^\((\d+)\)(?=\.?\d)/g, "^$1*").replace(/\^\((\d+)\)/g, "^$1"), forms = [clean(t), noStar].map(flat); // x^(9) is the same form as x^9
     if (p.forbid) for (const f of p.forbid) if (forms.some(s => s.toLowerCase().includes(flat(clean(f)).toLowerCase())))
       return { ok: false, msg: p.forbidMsg || "Equal, but not in the form asked for. Simplify all the way." };
-    if (p.must) for (const f of p.must) if (![clean(t), noStar, ...forms].some(s => new RegExp(f, "i").test(s)))
+    if (p.must) for (const f of p.must) if (!forms.some(s => new RegExp(f, "i").test(s)))
       return { ok: false, msg: p.mustMsg || "Not in the form asked for. Check the directions." };
     const answers = [p.answer].concat(p.accept || []);
     const type = p.type || "num";
